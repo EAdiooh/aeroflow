@@ -129,6 +129,7 @@ td.name .p{font-size:11.5px; color:var(--faint); overflow:hidden; text-overflow:
 .empty{padding:32px 12px; text-align:center; color:var(--muted)}
 /* libraries & browser */
 .libs{display:flex; flex-direction:column; gap:6px; margin-bottom:10px}
+.libs.copies{max-height:42vh; overflow:auto; margin-bottom:0}
 .lib{border:1px solid var(--card-border); border-radius:10px; padding:8px 12px; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:4px 14px; align-items:center}
 .lib.off{opacity:.55}
 .lib-main{display:flex; gap:8px; align-items:baseline; min-width:0}
@@ -162,7 +163,7 @@ td.name .p{font-size:11.5px; color:var(--faint); overflow:hidden; text-overflow:
 .job-acts{display:flex; gap:6px; margin-top:6px}
 .st{font-size:11px; font-weight:700; padding:1px 8px; border-radius:999px; border:1px solid currentColor; white-space:nowrap}
 .st-queued{color:var(--muted)} .st-running{color:var(--accent)} .st-done{color:var(--ok)}
-.st-skipped{color:var(--warn)} .st-failed{color:var(--danger)} .st-cancelled{color:var(--faint)}
+.st-skipped{color:var(--warn)} .st-failed{color:var(--danger)} .st-cancelled{color:var(--faint)} .st-discarded{color:var(--faint)}
 /* stats */
 #chart svg{width:100%; height:auto; display:block}
 #chart .gl{stroke:var(--rule)} #chart .ax{fill:var(--faint); font:11px var(--font)}
@@ -297,6 +298,15 @@ footer{margin-top:18px; text-align:center; font-size:12px; color:var(--faint)}
               <div class="hint" id="browsehint" style="margin-top:8px"></div>
             </div>
           </div>
+        </section>
+
+        <section class="card" id="sec-copies" hidden>
+          <div class="card-head">
+            <h2><span data-i18n="copies.title"></span> <span class="count" id="copiescount">0</span></h2>
+            <p class="card-desc" data-i18n="copies.desc"></p>
+            <div class="card-tools"><button class="btn good small" id="keepall" data-i18n="copies.keep_all"></button><button class="btn danger small" id="discardall" data-i18n="copies.discard_all"></button></div>
+          </div>
+          <div class="card-body"><div class="libs copies" id="copies"></div></div>
         </section>
 
         <section class="card" id="sec-videos">
@@ -500,6 +510,15 @@ fr: {
   "vids.seed_hard":"Lien dur : aussi présent dans {0}. Le convertir ne libère de la place qu'après la suppression du torrent.",
   "vids.seed_hard_unknown":"Lien dur ({0} noms) : présent ailleurs, emplacement non trouvé. Le convertir ne libère de la place qu'après la suppression de l'autre copie.",
   "vids.seed_sym":"Lien symbolique vers {0}. Le convertir ne libère pas de place tant que la cible existe.",
+  "copies.title":"Copies à valider","copies.desc":"Conversions faites sans « Remplacer l'original » : l'original est toujours là. Validez pour que la copie le remplace (sans réencoder), ou supprimez la copie.",
+  "copies.keep":"Valider","copies.discard":"Supprimer la copie","copies.keep_all":"Tout valider","copies.discard_all":"Tout supprimer",
+  "copies.orphan":"orpheline","copies.orphan_t":"Aucune tâche connue pour cette copie : elle a été repérée d'après son nom (.x265.mkv / .av1.mkv à côté de l'original).",
+  "copies.seed_t":"L'original est en seed : valider ne libérera la place qu'après la suppression du torrent.",
+  "copies.line":"{0} → {1} (−{2} %)","copies.confirm_keep":"Remplacer l'original de « {0} » par sa copie ? L'original sera supprimé.",
+  "copies.confirm_keep_all":"Remplacer {0} original(aux) par leur copie ? Les originaux seront supprimés.","copies.confirm_discard":"Supprimer la copie de « {0} » ? L'original est conservé.",
+  "copies.confirm_discard_all":"Supprimer {0} copie(s) ? Les originaux sont conservés.","copies.done_all":"{0} copie(s) traitée(s)","status.discarded":"Copie supprimée",
+  "@ack.copy_kept":"Copie validée : « {0} » remplace l'original","@ack.copy_discarded":"Copie de « {0} » supprimée, original conservé","@err.copy_404":"Copie introuvable (déjà traitée ?)",
+  "@err.copy_target":"Un autre fichier existe déjà à {0}","@err.copy_fs":"Opération impossible ({0}) : {1}","@job.promoted":"Copie validée : elle remplace l'original","@job.discarded":"Copie supprimée, original conservé",
   "opt.title":"Options","opt.s_seed":"seed ignoré","opt.s_light":"légers ignorés","opt.s_dv":"Dolby Vision ignoré","opt.s_dv_on":"Dolby Vision converti","opt.s_hwdec":"décodage GPU",
   "sel.clear":"Désélectionner","sel.bar":"<b>{0}</b> vidéo(s) · {1} · gain estimé <span class=\"save\">−{2}</span>",
   "opt.skip_seed":"Ignorer les fichiers en seed","opt.skip_seed_hint":"Liés à un fichier de torrent (lien dur ou symbolique) : la conversion ne libère pas de place tant que le torrent existe, et le nouveau fichier n'est plus seedable.",
@@ -588,6 +607,15 @@ en: {
   "vids.seed_hard":"Hard link: also present in {0}. Converting it frees space only once the torrent is removed.",
   "vids.seed_hard_unknown":"Hard link ({0} names): present elsewhere, location not found. Converting it frees space only once the other copy is removed.",
   "vids.seed_sym":"Symbolic link to {0}. Converting it frees no space while the target exists.",
+  "copies.title":"Copies to review","copies.desc":"Conversions made without \"Replace the original\": the original is still there. Keep the copy to make it replace the original (no re-encode), or delete the copy.",
+  "copies.keep":"Keep","copies.discard":"Delete the copy","copies.keep_all":"Keep all","copies.discard_all":"Delete all",
+  "copies.orphan":"orphan","copies.orphan_t":"No known job for this copy: it was found by its name (.x265.mkv / .av1.mkv next to the original).",
+  "copies.seed_t":"The original is seeding: keeping the copy frees space only once the torrent is removed.",
+  "copies.line":"{0} → {1} (−{2} %)","copies.confirm_keep":"Replace the original of \"{0}\" with its copy? The original will be deleted.",
+  "copies.confirm_keep_all":"Replace {0} original(s) with their copy? The originals will be deleted.","copies.confirm_discard":"Delete the copy of \"{0}\"? The original is kept.",
+  "copies.confirm_discard_all":"Delete {0} copy(ies)? The originals are kept.","copies.done_all":"{0} copy(ies) handled","status.discarded":"Copy deleted",
+  "@ack.copy_kept":"Copy kept: \"{0}\" replaces the original","@ack.copy_discarded":"Copy of \"{0}\" deleted, original kept","@err.copy_404":"Copy not found (already handled?)",
+  "@err.copy_target":"Another file already exists at {0}","@err.copy_fs":"Operation failed ({0}): {1}","@job.promoted":"Copy kept: it replaces the original","@job.discarded":"Copy deleted, original kept",
   "opt.title":"Options","opt.s_seed":"seeding skipped","opt.s_light":"light skipped","opt.s_dv":"Dolby Vision skipped","opt.s_dv_on":"Dolby Vision converted","opt.s_hwdec":"GPU decoding",
   "sel.clear":"Unselect","sel.bar":"<b>{0}</b> video(s) · {1} · estimated saving <span class=\"save\">−{2}</span>",
   "opt.skip_seed":"Skip seeding files","opt.skip_seed_hint":"Linked to a torrent file (hard or symbolic link): converting frees no space while the torrent exists, and the new file can no longer be seeded.",
@@ -684,7 +712,7 @@ function applyI18n(){
   $("langbtn").innerHTML = LANG==="fr"? "<b>FR</b> · EN" : "FR · <b>EN</b>";
 }
 function setLang(l){ LANG=l; document.cookie=`aeroflow_lang=${l}; path=/; max-age=31536000; SameSite=Lax`;
-  applyI18n(); renderInfo(); renderLibs(); renderLib(); renderQ(); if(state.lastJobs) renderJobs(state.lastJobs, true); renderThemeMenu(); if(sx.data) renderStats(); }
+  applyI18n(); renderInfo(); renderLibs(); renderCopies(); renderLib(); renderQ(); if(state.lastJobs) renderJobs(state.lastJobs, true); renderThemeMenu(); if(sx.data) renderStats(); }
 
 /* ===================== state & helpers ===================== */
 const state = { videos: [], jobs: [], info: null, selected: new Set(), codec: "hevc", preset: "balanced", filter: "todo",
@@ -881,7 +909,7 @@ function renderJobs(view, force){
   $("s-done").textContent = pending? t("kpi.pending", s.done, fmtSize(pending)) : t("kpi.done_s", s.done);
   $("s-queue").textContent = s.queued + s.running;
   $("s-running").textContent = t(s.running? "kpi.running" : s.queued? "kpi.waiting" : "kpi.idle");
-  const order={running:0, queued:1, failed:2, done:3, skipped:3, cancelled:4};
+  const order={running:0, queued:1, failed:2, done:3, skipped:3, cancelled:4, discarded:4};
   const jobs=[...view.jobs].sort((a,b)=>(order[a.status]-order[b.status]) || (a.status==="queued"? a.id-b.id : b.id-a.id));
   if(!jobs.length){ $("jobs").innerHTML = `<div class="empty">${t("queue.empty")}</div>`; return; }
   $("jobs").innerHTML = jobs.map(j=>{
@@ -893,6 +921,7 @@ function renderJobs(view, force){
     const acts=[];
     if (j.status==="running"||j.status==="queued") acts.push(`<button class="btn danger small" data-cancel="${j.id}">${t("job.cancel")}</button>`);
     if (j.status==="failed"||j.status==="cancelled") acts.push(`<button class="btn ghost small" data-retry="${j.id}">${t("job.retry")}</button>`);
+    if (j.status==="done" && !j.replace && j.output) acts.push(`<button class="btn good small" data-keep="${esc(j.output)}" data-name="${esc(j.name)}">${t("copies.keep")}</button><button class="btn ghost small" data-discard="${esc(j.output)}" data-name="${esc(j.name)}">${t("copies.discard")}</button>`);
     if (j.status!=="queued") acts.push(`<button class="btn ghost small" data-log="${j.id}">${t("job.log")}</button>`);
     const bar = j.status==="running"||j.status==="queued" ? `<div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>`
               : j.status==="done" ? `<div class="bar done"><i style="width:${Math.max(2,100-gain)}%"></i></div>` : "";
@@ -946,7 +975,7 @@ async function pollLib(){
       const l=await api("/api/library"); state.libRev=l.rev; state.libStamp="ok";
       state.videos=l.videos; state.libraries=l.libraries; renderLibs();
       const paths=new Set(l.videos.map(v=>v.path)); for(const p of [...state.selected]) if(!paths.has(p)) state.selected.delete(p);
-      renderLib();
+      renderLib(); loadCopies();
     } else if (was!==st.scanning) renderLib();
   }catch(e){}
   later("lib", pollLib, state.scanning?1000:8000);
@@ -987,6 +1016,9 @@ $("go").addEventListener("click",async()=>{
 });
 $("jobs").addEventListener("click",async(ev)=>{ const c=ev.target.closest("[data-cancel]"), r=ev.target.closest("[data-retry]"), l=ev.target.closest("[data-log]");
   if (l){ showLog(+l.dataset.log); return; }
+  const k=ev.target.closest("[data-keep]"), d=ev.target.closest("[data-discard]");
+  if (k){ copyAction("keep", k.dataset.keep, k.dataset.name); return; }
+  if (d){ copyAction("discard", d.dataset.discard, d.dataset.name); return; }
   try{ if(c) await api(`/api/jobs/${c.dataset.cancel}/cancel`,{method:"POST"}); if(r) await api(`/api/jobs/${r.dataset.retry}/retry`,{method:"POST"}); pollJobsNow(); }catch(e){ toast(e.message) } });
 $("clear").addEventListener("click",async()=>{ try{ const r=await api("/api/jobs/clear",{method:"POST"}); toast(r.message); pollJobsNow(); }catch(e){ toast(e.message) } });
 
@@ -1049,6 +1081,38 @@ $("libs").addEventListener("click",async(ev)=>{
     state.libStamp=""; pollLib();
   }catch(e){ toast(e.message) }
 });
+
+/* ===================== copies to review ===================== */
+async function loadCopies(){ try{ state.copies=await api("/api/copies"); }catch(e){ state.copies=[]; } renderCopies(); }
+function renderCopies(){
+  const list=state.copies||[];
+  $("sec-copies").hidden = !list.length;
+  $("copiescount").textContent = list.length;
+  $("copies").innerHTML = list.map(c=>{
+    const pct = c.orig_size? Math.round((1-c.copy_size/c.orig_size)*100) : 0;
+    return `<div class="lib copy">
+      <div class="lib-main"><b title="${esc(c.original)}">${esc(c.name)}</b>${tag({codec:c.codec})}${c.orphan? ` <span class="tag pend" title="${esc(t("copies.orphan_t"))}">${t("copies.orphan")}</span>`:""}${c.linked? ` <span class="tag seed" title="${esc(t("copies.seed_t"))}">${t("vids.seed")}</span>`:""}<span class="lib-path" title="${esc(c.copy)}">${esc(c.rel)}</span></div>
+      <div class="lib-stat">${t("copies.line", fmtSize(c.orig_size), fmtSize(c.copy_size), pct)}</div>
+      <div class="lib-acts"><button class="btn good small" data-keep="${esc(c.copy)}" data-name="${esc(c.name)}">${t("copies.keep")}</button><button class="btn ghost small" data-discard="${esc(c.copy)}" data-name="${esc(c.name)}">${t("copies.discard")}</button></div>
+    </div>`; }).join("");
+}
+async function copyAction(kind, copy, name, quiet){
+  if (!quiet && !confirm(t(kind==="keep"? "copies.confirm_keep" : "copies.confirm_discard", name))) return false;
+  try{ const r=await api(`/api/copies/${kind}`,{method:"POST",body:JSON.stringify({copy})}); if(!quiet) toast(r.message); }
+  catch(e){ toast(e.message); return false; }
+  if (!quiet){ state.libStamp=""; pollLib(); pollJobsNow(); }
+  return true;
+}
+async function copyAll(kind){
+  const list=[...(state.copies||[])]; if(!list.length) return;
+  if (!confirm(t(kind==="keep"? "copies.confirm_keep_all" : "copies.confirm_discard_all", list.length))) return;
+  let n=0; for (const c of list){ if (await copyAction(kind, c.copy, c.name, true)) n++; }
+  toast(t("copies.done_all", n)); state.libStamp=""; pollLib(); pollJobsNow();
+}
+$("copies").addEventListener("click",(ev)=>{ const k=ev.target.closest("[data-keep]"), d=ev.target.closest("[data-discard]");
+  if (k) copyAction("keep", k.dataset.keep, k.dataset.name); if (d) copyAction("discard", d.dataset.discard, d.dataset.name); });
+$("keepall").addEventListener("click",()=>copyAll("keep"));
+$("discardall").addEventListener("click",()=>copyAll("discard"));
 
 /* ===================== view switch ===================== */
 function showView(){

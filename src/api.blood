@@ -111,6 +111,86 @@ fn theme_problem(input: ThemeInput) -> str {
     ""
 }
 
+/// Keeps a copy: deletes the original, renames the copy to the original's
+/// name (".mkv"), and updates the library, the job and the statistics. A copy
+/// with no job (orphan) gets a finished job so it shows in the statistics.
+fn promote_copy(st: std.sync.Shared<std.sync.Mutex<State>>, copy: str) -> (u16, Ack) needs { std.sys.Fs, std.sys.Clock } {
+    let found = std.sync.Shared.with_mutex(st, { s => find_copies(s.videos, s.jobs).find({ c => c.copy == copy }) })
+    let .Some(c) = found else { return (404, ack(false, "@err.copy_404", 0)) }
+    let final_path = std.path.join(std.path.parent(c.original) ?? "", "${stem(c.name)}.mkv")
+    if final_path != c.original && (std.sys.Fs.exists(final_path) ?? false) {
+        return (409, ack(false, "@err.copy_target|$final_path", 0))
+    }
+    let removed = try std.sys.Fs.remove(c.original)
+    if removed is .Err(e) { return (500, ack(false, "@err.copy_fs|${e.kind}|${c.original}", 0)) }
+    let moved = try std.sys.Fs.rename(c.copy, final_path)
+    if moved is .Err(e) { return (500, ack(false, "@err.copy_fs|${e.kind}|${c.copy}", 0)) }
+    let now_s = std.sys.Clock.wall().ns / 1_000_000_000
+    std.sync.Shared.with_mutex(st, { mut s =>
+        let copy_video = s.videos.find({ v => v.path == c.copy })
+        let orig_video = s.videos.find({ v => v.path == c.original })
+        s.videos.retain({ v => v.path != c.copy && v.path != c.original })
+        if copy_video is .Some(cv) {
+            let leaf = final_path.rfind("/") ?? 0
+            let name_v: view str = final_path[leaf + 1..final_path.len()]
+            let name = name_v.to_owned()
+            let dir_rel = std.path.parent(cv.rel) ?? ""
+            s.videos.push(Video {
+                path: final_path.clone(), name: name.clone(),
+                rel: if dir_rel == "" || dir_rel == "." { name.clone() } else { std.path.join(dir_rel, name) },
+                links: 1, linked: "", twin: "", ..cv
+            })
+        }
+        if c.job > 0 {
+            for j in mut s.jobs {
+                if j.id == c.job {
+                    j.replace = true
+                    j.output = final_path.clone()
+                    j.linked = c.linked.clone()
+                    j.twin = if orig_video is .Some(o) { o.twin.clone() } else { "" }
+                    j.message = "@job.promoted"
+                }
+            }
+        } else {
+            let id = s.next_id
+            s.next_id = id + 1
+            let (src_codec, twin) = if orig_video is .Some(o) { (o.codec.clone(), o.twin.clone()) } else { ("", "") }
+            s.jobs.push(Job {
+                id, path: c.original.clone(), name: c.name.clone(), codec: if c.codec == "hevc" { "hevc" } else { c.codec.clone() },
+                encoder: "", quality: 0, preset: "", replace: true, status: "done", progress: 100.0, speed: "",
+                in_size: c.orig_size, out_size: c.copy_size, duration_s: 0.0, message: "@job.promoted",
+                output: final_path.clone(), elapsed_s: 0, finished_at: now_s, archived: true,
+                linked: c.linked.clone(), twin, src_codec, cancel: false,
+            })
+        }
+        s.jobs_dirty = true
+        s.videos_dirty = true
+        s.lib_rev = s.lib_rev + 1
+    })
+    (200, ack(true, "@ack.copy_kept|${c.name}", c.job))
+}
+
+/// Throws a copy away; the original stays.
+fn discard_copy(st: std.sync.Shared<std.sync.Mutex<State>>, copy: str) -> (u16, Ack) needs { std.sys.Fs } {
+    let found = std.sync.Shared.with_mutex(st, { s => find_copies(s.videos, s.jobs).find({ c => c.copy == copy }) })
+    let .Some(c) = found else { return (404, ack(false, "@err.copy_404", 0)) }
+    let removed = try std.sys.Fs.remove(c.copy)
+    if removed is .Err(e) { return (500, ack(false, "@err.copy_fs|${e.kind}|${c.copy}", 0)) }
+    std.sync.Shared.with_mutex(st, { mut s =>
+        s.videos.retain({ v => v.path != c.copy })
+        for j in mut s.jobs {
+            if j.id == c.job && c.job > 0 {
+                j.status = "discarded"
+                j.message = "@job.discarded"
+            }
+        }
+        s.jobs_dirty = true
+        s.videos_dirty = true
+        s.lib_rev = s.lib_rev + 1
+    })
+    (200, ack(true, "@ack.copy_discarded|${c.name}", c.job))
+}
+
 /// The CSS of theme `id`, or of the default theme when `id` is unknown.
 fn theme_css(st: std.sync.Shared<std.sync.Mutex<State>>, id: str) -> str {
     std.sync.Shared.with_mutex(st, { s =>
@@ -120,12 +200,15 @@ fn theme_css(st: std.sync.Shared<std.sync.Mutex<State>>, id: str) -> str {
     })
 }
 
-layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs { std.sys.Fs } {
+layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs { std.sys.Fs, std.sys.Clock } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
         b.add(.Get, "/", 0)?
         b.add(.Get, "/api/info", 1)?
         b.add(.Get, "/api/library", 2)?
         b.add(.Get, "/api/library/status", 24)?
+        b.add(.Get, "/api/copies", 25)?
+        b.add(.Post, "/api/copies/keep", 26)?
+        b.add(.Post, "/api/copies/discard", 27)?
         b.add(.Post, "/api/scan", 3)?
         b.add(.Get, "/api/jobs", 4)?
         b.add(.Post, "/api/jobs", 5)?
@@ -409,6 +492,15 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
                 })
                 if removed > 0 { http.Response.json(200, ack(true, "@ack.lib_removed", id)) }
                 else { http.Response.json(404, ack(false, "@err.lib_404", 0)) }
+            }
+            25 => {
+                let list = std.sync.Shared.with_mutex(st, { s => find_copies(s.videos, s.jobs) })
+                http.Response.json(200, list)
+            }
+            26 | 27 => {
+                let body = try { req.json<CopyAction>()? } catch { http.Answered { answer } => return answer }
+                let (status, a) = if req.route_id == 26 { promote_copy(st, body.copy) } else { discard_copy(st, body.copy) }
+                http.Response.json(status, a)
             }
             24 => {
                 let v = std.sync.Shared.with_mutex(st, { s => LibraryStatus {

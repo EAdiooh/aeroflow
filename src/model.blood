@@ -381,6 +381,92 @@ test "codec shares rebuild the library before conversion" {
     assert before[0].files == 2
 }
 
+/// A converted copy written next to its original (copy mode), waiting for
+/// the user to keep it (replace the original) or throw it away.
+@derive(std.Json, Show)
+pub struct CopyView {
+    copy: str,
+    original: str,
+    name: str,
+    rel: str,
+    copy_size: u64,
+    orig_size: u64,
+    codec: str,
+    /// The job that made it, 0 when none is known (orphan copy).
+    job: u64,
+    orphan: bool,
+    /// Link state of the original (seeding): keeping the copy then frees
+    /// no space until the torrent copy is gone.
+    linked: str,
+}
+
+@derive(std.Json)
+pub struct CopyAction {
+    copy: str,
+}
+
+/// "Film (2020)" for "Film (2020).x265.mkv" (copies AeroFlow writes:
+/// .x265 / .av1 / .av2 before .mkv), `.None` for any other name.
+pub fn copy_base(name: str) -> Option<str> {
+    for tag in [".x265.mkv", ".av1.mkv", ".av2.mkv"] {
+        if name.ends_with(tag) && name.len() > tag.len() {
+            let v: view str = name[0..name.len() - tag.len()]
+            return .Some(v.to_owned())
+        }
+    }
+    .None
+}
+
+fn dir_of(path: str) -> str { std.path.parent(path) ?? "" }
+
+/// Every copy that sits next to its original, with the job that made it
+/// when there is one.
+pub fn find_copies(videos: Vec<Video>, jobs: Vec<Job>) -> Vec<CopyView> {
+    let out = Vec.new<CopyView>()
+    for v in videos {
+        let .Some(base) = copy_base(v.name) else { continue }
+        let dir = dir_of(v.path)
+        let orig = videos.find({ o => o.path != v.path && dir_of(o.path) == dir && stem(o.name) == base && copy_base(o.name).is_none() })
+        let .Some(o) = orig else { continue }
+        let job = jobs.find({ j => j.output == v.path && j.status == "done" && !j.replace })
+        let id = if job is .Some(j) { j.id } else { 0 }
+        out.push(CopyView {
+            copy: v.path.clone(), original: o.path.clone(), name: o.name.clone(), rel: o.rel.clone(),
+            copy_size: v.size, orig_size: o.size, codec: v.codec.clone(), job: id, orphan: id == 0,
+            linked: o.linked.clone(),
+        })
+    }
+    out
+}
+
+fn test_video(path: str, name: str, codec: str, size: u64) -> Video {
+    Video { library: 1, path: path.clone(), rel: name.clone(), name: name.clone(), size, mtime: 0, codec: codec.clone(),
+        width: 0, height: 0, duration_s: 0.0, bitrate: 0, probed: true }
+}
+
+test "copies are paired with their original" {
+    let vids: Vec<Video> = [
+        test_video("/m/A (2020)/A (2020).mp4", "A (2020).mp4", "h264", 100),
+        test_video("/m/A (2020)/A (2020).x265.mkv", "A (2020).x265.mkv", "hevc", 40),
+        test_video("/m/B/B.mkv", "B.mkv", "h264", 90),
+        test_video("/m/B/B.av1.mkv", "B.av1.mkv", "av1", 30),
+        test_video("/m/C/C.x265.mkv", "C.x265.mkv", "hevc", 10),
+    ]
+    let jobs: Vec<Job> = [Job { id: 4, path: "/m/A (2020)/A (2020).mp4", name: "A (2020).mp4", codec: "hevc", encoder: "", quality: 23,
+        preset: "", replace: false, status: "done", progress: 100.0, speed: "", in_size: 100, out_size: 40, duration_s: 0.0,
+        message: "", output: "/m/A (2020)/A (2020).x265.mkv", elapsed_s: 0, cancel: false }]
+    let c = find_copies(vids, jobs)
+    assert c.len() == 2
+    let a = c.find({ x => x.name == "A (2020).mp4" }) ?? c[0].clone()
+    assert a.job == 4
+    assert !a.orphan
+    let b = c.find({ x => x.name == "B.mkv" }) ?? c[0].clone()
+    assert b.orphan
+    assert b.copy == "/m/B/B.av1.mkv"
+    assert copy_base("C.x265.mkv") == .Some("C")
+    assert copy_base("C.mkv").is_none()
+}
+
 @derive(std.Json)
 pub struct Ack {
     ok: bool,

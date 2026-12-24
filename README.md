@@ -81,6 +81,16 @@ While encoding, ffmpeg writes to a hidden file (`.name.aeroflow-<id>.mkv`) next 
 
 Every audio, subtitle and attachment track is copied as is. Only the video is re-encoded, into MKV.
 
+### Copies to review
+
+Without "replace original", the converted copy sits next to the original until you decide. The **Copies à valider** block (shown when there are any) lists every such pair, and each finished copy-mode job carries the same two buttons:
+
+- **Valider** (keep): deletes the original and renames the copy to the original's name (`name.mkv`). No re-encode. The saving moves from pending to freed, or to held if the original was seeding.
+- **Supprimer la copie** (delete the copy): removes the copy, keeps the original, and drops the pending saving.
+- **Tout valider / Tout supprimer** handle the whole list.
+
+Orphan copies are listed too: an `.x265.mkv` / `.av1.mkv` / `.av2.mkv` next to a file with the same name, with no known job (for example after a database reset). Keeping an orphan adds it to the statistics.
+
 ### Safety nets
 
 - **HDR is preserved.** Scans detect HDR10, HLG and Dolby Vision (badge and "HDR" filter). HDR10 / HLG sources are encoded in 10-bit with their BT.2020 / PQ or HLG colour tags. With x265 and SVT-AV1, the mastering display and MaxCLL / MaxFALL metadata are copied too. GPU encoders keep the 10-bit output and colour tags; ffmpeg 6.1 does not pass the mastering metadata to them.
