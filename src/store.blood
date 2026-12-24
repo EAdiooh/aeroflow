@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     message TEXT NOT NULL, output TEXT NOT NULL, elapsed_s INTEGER NOT NULL,
     finished_at INTEGER NOT NULL DEFAULT 0,
     src_codec TEXT NOT NULL DEFAULT '',
-    linked TEXT NOT NULL DEFAULT '', twin TEXT NOT NULL DEFAULT ''
+    linked TEXT NOT NULL DEFAULT '', twin TEXT NOT NULL DEFAULT '',
+    archived INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS libraries (
     id INTEGER PRIMARY KEY,
@@ -87,6 +88,9 @@ pub fn open_db(data_dir: str) -> bsqlite.Database needs { std.sys.Fs } fails { b
         let _ = db.exec("ALTER TABLE jobs ADD COLUMN linked TEXT NOT NULL DEFAULT ''")?
         let _ = db.exec("ALTER TABLE jobs ADD COLUMN twin TEXT NOT NULL DEFAULT ''")?
     }
+    if (try db.query("SELECT archived FROM jobs LIMIT 1")).is_err() {
+        let _ = db.exec("ALTER TABLE jobs ADD COLUMN archived INTEGER NOT NULL DEFAULT 0")?
+    }
     if (try db.query("SELECT linked FROM media LIMIT 1")).is_err() {
         let _ = db.exec("ALTER TABLE media ADD COLUMN links INTEGER NOT NULL DEFAULT 1")?
         let _ = db.exec("ALTER TABLE media ADD COLUMN linked TEXT NOT NULL DEFAULT ''")?
@@ -106,10 +110,10 @@ pub fn write_jobs(mut db: bsqlite.Database, jobs: Vec<Job>) needs { std.sys.Fs }
         let row: Vec<bsqlite.OwnedVal> = [
             n(j.id), t(j.path), t(j.name), t(j.codec), t(j.encoder), n(j.quality), t(j.preset),
             n(if j.replace { 1 } else { 0 }), t(j.status), r(j.progress), t(j.speed),
-            n(j.in_size), n(j.out_size), r(j.duration_s), t(j.message), t(j.output), n(j.elapsed_s), .Int(j.finished_at), t(j.src_codec), t(j.linked), t(j.twin),
+            n(j.in_size), n(j.out_size), r(j.duration_s), t(j.message), t(j.output), n(j.elapsed_s), .Int(j.finished_at), t(j.src_codec), t(j.linked), t(j.twin), n(if j.archived { 1 } else { 0 }),
         ]
         let _ = db.exec_params(
-            "INSERT INTO jobs (id, path, name, codec, encoder, quality, preset, replace_original, status, progress, speed, in_size, out_size, duration_s, message, output, elapsed_s, finished_at, src_codec, linked, twin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.view_of())?
+            "INSERT INTO jobs (id, path, name, codec, encoder, quality, preset, replace_original, status, progress, speed, in_size, out_size, duration_s, message, output, elapsed_s, finished_at, src_codec, linked, twin, archived) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.view_of())?
     }
     let _ = db.exec("COMMIT")?
 }
@@ -130,7 +134,7 @@ pub fn write_videos(mut db: bsqlite.Database, videos: Vec<Video>) needs { std.sy
 
 /// Saved jobs; anything that was running when AeroFlow stopped is queued again.
 pub fn read_jobs(mut db: bsqlite.Database) -> Vec<Job> needs { std.sys.Fs } fails { bsqlite.Error } {
-    let rs = db.query("SELECT id, path, name, codec, encoder, quality, preset, replace_original, status, progress, speed, in_size, out_size, duration_s, message, output, elapsed_s, finished_at, src_codec, linked, twin FROM jobs ORDER BY id")?
+    let rs = db.query("SELECT id, path, name, codec, encoder, quality, preset, replace_original, status, progress, speed, in_size, out_size, duration_s, message, output, elapsed_s, finished_at, src_codec, linked, twin, archived FROM jobs ORDER BY id")?
     let jobs = Vec.with_capacity<Job>(rs.len())
     for i in 0..rs.len() {
         let status = cell_text(rs, i, 8)
@@ -144,7 +148,7 @@ pub fn read_jobs(mut db: bsqlite.Database) -> Vec<Job> needs { std.sys.Fs } fail
             speed: cell_text(rs, i, 10), in_size: cell_u64(rs, i, 11), out_size: cell_u64(rs, i, 12),
             duration_s: cell_f64(rs, i, 13),
             message: if interrupted { "@job.resumed" } else { cell_text(rs, i, 14) },
-            output: cell_text(rs, i, 15), elapsed_s: cell_u64(rs, i, 16), finished_at: cell_i64(rs, i, 17), src_codec: cell_text(rs, i, 18), linked: cell_text(rs, i, 19), twin: cell_text(rs, i, 20), cancel: false,
+            output: cell_text(rs, i, 15), elapsed_s: cell_u64(rs, i, 16), finished_at: cell_i64(rs, i, 17), src_codec: cell_text(rs, i, 18), linked: cell_text(rs, i, 19), twin: cell_text(rs, i, 20), archived: cell_u64(rs, i, 21) == 1, cancel: false,
         })
     }
     jobs
@@ -257,7 +261,7 @@ pub fn load_all(data_dir: str) -> Loaded needs { std.sys.Fs } {
         .Ok(l) => l,
         .Err(e) => Loaded {
             jobs: Vec.new<Job>(), videos: Vec.new<Video>(), libraries: Vec.new<Library>(), themes: Vec.new<Theme>(),
-            error: "@db.read|${db_path(data_dir)}|$e",
+            error: "$e",
         },
     }
 }
@@ -276,6 +280,7 @@ pub fn persister(move st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sy
 /// Writes whatever changed since the last save (called by the persistence
 /// thread and once at shutdown). On failure the flags stay set so the next call retries.
 pub fn persist(st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Fs } {
+    if std.sync.Shared.with_mutex(st, { s => s.db_frozen }) { return }
     let (data_dir, jobs, videos, libs, themes) = std.sync.Shared.with_mutex(st, { mut s =>
         let j: Option<Vec<Job>> = if s.jobs_dirty { .Some(s.jobs.clone()) } else { .None }
         let v: Option<Vec<Video>> = if s.videos_dirty && !s.scanning { .Some(s.videos.clone()) } else { .None }

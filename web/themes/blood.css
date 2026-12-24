@@ -133,7 +133,18 @@ input[type=range]::-moz-range-thumb{width:12px; height:12px; background:var(--ac
 .tag.hdr{color:var(--fg); box-shadow:inset 0 0 0 1px var(--fg); background:none; filter:none}
 .tag.hdr.dv{color:#0a0a0a; background:var(--fg)}
 .tag.light{color:var(--faint); box-shadow:inset 0 0 0 1px #333; text-transform:lowercase}
-#sec-convert .options{grid-column:1/-1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px clamp(24px,4vw,56px)}
+#sec-convert details.opts{grid-column:1/-1}
+#sec-convert .options{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px clamp(24px,4vw,56px)}
+details.opts > summary{font-weight:400; color:var(--faint); letter-spacing:.12em}
+details.opts > summary::before{color:var(--accent)}
+details.opts .opt-sum{color:var(--muted); text-transform:lowercase}
+/* one column layout: no sticky side column, the queue is a normal section */
+.col-side{position:static; max-height:none; overflow:visible}
+#sec-queue{display:grid; min-height:0}
+#sec-queue .card-body{display:block}
+/* floating selection bar */
+.selbar{border-radius:0; background:#111; border:1px solid var(--card-border); border-top:2px solid var(--accent); box-shadow:0 -10px 40px rgba(0,0,0,.6); text-transform:lowercase}
+.selbar-text b{color:var(--fg); font-weight:500}
 .lang-btn{color:var(--muted)} .lang-btn b{color:var(--accent); font-weight:500}
 .log{background:#050505; color:#cfcfcf; border:1px solid var(--card-border); border-radius:0}
 
@@ -165,13 +176,13 @@ td.name .n{font-weight:400}
 
 /* ---------- libraries & browser: list lines ---------- */
 .libs{display:flex; flex-direction:column; gap:0; border-top:1px solid var(--card-border); margin-bottom:16px}
-.lib{border:0; border-bottom:1px solid #181818; border-radius:0; padding:12px 0; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 16px}
-.lib-head{gap:10px; align-items:baseline}
-.lib-head b{font-weight:500}
+.lib{border:0; border-bottom:1px solid #181818; border-radius:0; padding:12px 0; gap:4px 20px}
+.lib-main{gap:12px}
+.lib-main b{font-weight:500}
 .kind{border:0; padding:0; color:var(--faint); letter-spacing:.1em}
-.lib-path{grid-column:1; font-size:12.5px; color:var(--muted)}
-.lib-stat{grid-column:2; grid-row:1; text-align:right; margin:0; color:var(--muted)}
-.lib-acts{grid-column:2; grid-row:2; justify-content:flex-end; margin:0}
+.lib-path{font-size:12.5px; color:var(--muted)}
+.lib-stat{text-align:right; color:var(--muted)}
+.lib-acts{justify-content:flex-end}
 .lib.off{opacity:1} .lib.off b,.lib.off .lib-path{color:var(--faint); text-decoration:line-through; text-decoration-color:var(--line)}
 .browser{border:1px solid var(--card-border); background:#0d0d0d; border-radius:0; padding:16px}
 .crumbs button{color:var(--fg); font-weight:400} .crumbs button:hover{color:var(--accent)}

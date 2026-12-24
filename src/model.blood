@@ -63,6 +63,8 @@ pub struct Job {
     finished_at: i64 = 0,
     /// Decode on the GPU when one is there (falls back to software on failure).
     hwdec: bool = true,
+    /// Cleared from the queue view but kept: statistics are built from it.
+    archived: bool = false,
     /// The source's link state when it was queued (see Video.linked / twin):
     /// replacing a linked file frees no space while the other copy exists.
     linked: str = "",
@@ -149,6 +151,9 @@ pub struct State {
     next_theme_n: u64,
     /// Last database error ("" when the last save worked).
     db_error: str,
+    /// The database could not be read at startup: never write it, so an
+    /// empty in-memory state cannot overwrite the user's data.
+    db_frozen: bool,
     libraries: Vec<Library>,
     next_lib_id: u64,
     videos: Vec<Video>,

@@ -26,7 +26,7 @@ html,body{margin:0; max-width:100%}
 body{background:var(--bg); background-image:var(--bg-image); color:var(--fg); font:14px/1.55 var(--font); overflow-x:hidden}
 a{color:var(--accent)}
 .decor{display:none}
-.page{max-width:1380px; margin:0 auto; padding:16px 16px 40px; position:relative; z-index:1}
+.page{max-width:1680px; margin:0 auto; padding:16px 16px 40px; position:relative; z-index:1}
 /* header */
 .top{display:flex; align-items:center; gap:16px; flex-wrap:wrap; padding:12px 0 16px}
 .brand{display:flex; align-items:center; gap:12px; min-width:0; flex:1 1 260px}
@@ -49,7 +49,14 @@ a{color:var(--accent)}
 .kpi .v{font-size:24px; font-weight:600; font-variant-numeric:tabular-nums}
 .kpi .v.good{color:var(--ok)}
 .kpi .s{font-size:12px; color:var(--faint); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.layout{display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:16px; align-items:start}
+.layout{display:grid; grid-template-columns:minmax(0,1fr) clamp(340px,24vw,420px); gap:16px; align-items:start}
+/* The side column stays on screen while the video table scrolls; the queue
+   fills what is left and scrolls inside. */
+.col-side{position:sticky; top:12px; max-height:calc(100vh - 24px); overflow-y:auto; overscroll-behavior:contain}
+#sec-convert{flex:none}
+#sec-queue{flex:1 1 auto; min-height:180px; display:flex; flex-direction:column}
+#sec-queue .card-body{flex:1; min-height:0; display:flex; flex-direction:column}
+#sec-queue .jobs{flex:1; min-height:0; max-height:none}
 .col-main,.col-side{display:flex; flex-direction:column; gap:16px; min-width:0}
 .card{background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius); box-shadow:var(--shadow); padding:16px; min-width:0; margin-bottom:16px}
 .col-main .card,.col-side .card{margin-bottom:0}
@@ -121,15 +128,16 @@ td.name .p{font-size:11.5px; color:var(--faint); overflow:hidden; text-overflow:
 .tag.old{color:var(--warn)} .tag.new{color:var(--accent)} .tag.unk{color:var(--faint)}
 .empty{padding:32px 12px; text-align:center; color:var(--muted)}
 /* libraries & browser */
-.libs{display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; margin-bottom:10px}
-.lib{border:1px solid var(--card-border); border-radius:10px; padding:10px 12px; min-width:0}
+.libs{display:flex; flex-direction:column; gap:6px; margin-bottom:10px}
+.lib{border:1px solid var(--card-border); border-radius:10px; padding:8px 12px; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:4px 14px; align-items:center}
 .lib.off{opacity:.55}
-.lib-head{display:flex; gap:8px; align-items:center}
-.lib-head b{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.lib-main{display:flex; gap:8px; align-items:baseline; min-width:0}
+.lib-main b{white-space:nowrap}
+.lib-main .lib-path{flex:1; min-width:0}
 .kind{font-size:10.5px; font-weight:700; text-transform:uppercase; color:var(--muted); border:1px solid var(--card-border); border-radius:999px; padding:0 7px}
 .lib-path{font-size:11.5px; color:var(--faint); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.lib-stat{font-size:12px; color:var(--muted); margin-top:3px}
-.lib-acts{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px}
+.lib-stat{font-size:12px; color:var(--muted); white-space:nowrap}
+.lib-acts{display:flex; gap:6px; flex-wrap:nowrap}
 .browser{border:1px solid var(--card-border); border-radius:10px; padding:12px; margin-top:8px}
 .crumbs{font-size:12.5px; color:var(--muted); word-break:break-all; margin-bottom:8px}
 .crumbs button{background:none; border:0; padding:0 1px; font:inherit; font-weight:600; color:var(--accent); cursor:pointer}
@@ -191,6 +199,18 @@ td.name .p{font-size:11.5px; color:var(--faint); overflow:hidden; text-overflow:
 .log-box{width:min(1100px,100%)}
 .log{margin:0; max-height:70vh; overflow:auto; background:#0d1117; color:#c9d1d9; font:12px/1.5 var(--mono); padding:12px; border-radius:8px; white-space:pre-wrap; word-break:break-all}
 .modal-box h3 .btn + .btn{margin-left:6px}
+.codec-hint{margin-top:6px}
+details.opts > summary{cursor:pointer; list-style:none; font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; display:flex; gap:8px; align-items:baseline; flex-wrap:wrap}
+details.opts > summary::-webkit-details-marker{display:none}
+details.opts > summary::before{content:"▸"; color:var(--accent)}
+details.opts[open] > summary::before{content:"▾"}
+details.opts .opt-sum{font-weight:400; text-transform:none; letter-spacing:0; color:var(--faint)}
+details.opts[open] .opt-sum{display:none}
+details.opts .options{margin-top:10px}
+.selbar{position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:45; display:flex; align-items:center; gap:14px; flex-wrap:nowrap; justify-content:center; white-space:nowrap;
+  max-width:calc(100vw - 32px); padding:10px 14px; border-radius:var(--radius); background:var(--card-bg); color:var(--fg); border:1px solid var(--card-border); box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.selbar-text{font-size:13px}
+.toast{bottom:84px}
 /* theme menu & manager */
 .theme-wrap{position:relative; z-index:30}
 .theme-menu{position:absolute; right:0; top:calc(100% + 6px); z-index:30; min-width:230px; background:var(--card-bg); color:var(--fg); border:1px solid var(--card-border); border-radius:var(--radius); box-shadow:0 10px 30px rgba(0,0,0,.18); padding:6px}
@@ -212,7 +232,8 @@ td.name .p{font-size:11.5px; color:var(--faint); overflow:hidden; text-overflow:
 .toast{position:fixed; left:50%; bottom:22px; transform:translate(-50%,16px); opacity:0; transition:.25s; z-index:50; background:var(--fg); color:var(--bg); padding:9px 16px; border-radius:999px; font-weight:600; pointer-events:none; max-width:calc(100vw - 32px)}
 .toast.show{opacity:1; transform:translate(-50%,0)}
 footer{margin-top:18px; text-align:center; font-size:12px; color:var(--faint)}
-@media (max-width:1100px){ .layout{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:1100px){ .layout{grid-template-columns:minmax(0,1fr)} .col-side{position:static; max-height:none} #sec-queue .jobs{max-height:60vh} }
+@media (max-width:760px){ .lib{grid-template-columns:minmax(0,1fr)} .lib-acts{flex-wrap:wrap} .selbar{flex-wrap:wrap; white-space:normal; width:calc(100vw - 32px)} }
 @media (max-width:760px){ .pies{grid-template-columns:minmax(0,1fr)} .hide-sm{display:none} td.name{max-width:170px} }
 </style>
 <link rel="stylesheet" id="theme-css" href="/theme.css">
@@ -334,21 +355,27 @@ footer{margin-top:18px; text-align:center; font-size:12px; color:var(--faint)}
             <p class="card-desc" data-i18n="conv.desc"></p>
           </div>
           <div class="card-body">
-            <div class="field"><div class="k"><span data-i18n="conv.codec"></span> <b id="codechint"></b></div>
-              <div class="tabs" id="codectabs"><button class="tab on" data-c="hevc">H.265<span class="hw" data-hw="hevc"></span></button><button class="tab" data-c="av1">AV1<span class="hw" data-hw="av1"></span></button><button class="tab" data-c="av2">AV2<span class="hw" data-hw="av2"></span></button></div></div>
+            <div class="field"><div class="k"><span data-i18n="conv.codec"></span></div>
+              <div class="tabs" id="codectabs"><button class="tab on" data-c="hevc">H.265<span class="hw" data-hw="hevc"></span></button><button class="tab" data-c="av1">AV1<span class="hw" data-hw="av1"></span></button><button class="tab" data-c="av2">AV2<span class="hw" data-hw="av2"></span></button></div>
+              <div class="hint codec-hint" id="codechint"></div></div>
             <div class="hwinfo" id="hwinfo"></div>
             <div class="field"><div class="k"><label for="encoder" data-i18n="conv.encoder"></label></div><select id="encoder"></select></div>
             <div class="field"><div class="k"><label for="quality" data-i18n="conv.quality"></label> <b id="qval"></b></div>
               <input type="range" id="quality" min="14" max="45" value="23"><div class="hint" data-i18n="conv.quality_hint"></div></div>
             <div class="field"><div class="k" data-i18n="conv.speed"></div>
               <div class="tabs" id="presettabs"><button class="tab" data-p="fast" data-i18n="speed.fast"></button><button class="tab on" data-p="balanced" data-i18n="speed.balanced"></button><button class="tab" data-p="quality" data-i18n="speed.quality"></button></div></div>
-            <div class="field options">
+            <div class="field">
               <label class="check"><input type="checkbox" id="replace"><span><span data-i18n="opt.replace"></span><br><span class="hint" data-i18n-html="opt.replace_hint"></span></span></label>
+            </div>
+            <details class="field opts" id="optsbox">
+              <summary><span data-i18n="opt.title"></span> <span class="opt-sum" id="optsum"></span></summary>
+              <div class="options">
               <label class="check"><input type="checkbox" id="skipseed" checked><span><span data-i18n="opt.skip_seed"></span><br><span class="hint" data-i18n="opt.skip_seed_hint"></span></span></label>
               <label class="check"><input type="checkbox" id="skiplight" checked><span><span data-i18n="opt.skip_light"></span><br><span class="hint" data-i18n="opt.skip_light_hint"></span></span></label>
               <label class="check"><input type="checkbox" id="allowdv"><span><span data-i18n="opt.allow_dv"></span><br><span class="hint" data-i18n="opt.allow_dv_hint"></span></span></label>
               <label class="check"><input type="checkbox" id="hwdec" checked><span><span data-i18n="opt.hwdec"></span><br><span class="hint" data-i18n="opt.hwdec_hint"></span></span></label>
-            </div>
+              </div>
+            </details>
             <div class="hint selinfo" id="selinfo"></div>
             <button class="btn good cta" id="go" disabled></button>
           </div>
@@ -436,6 +463,11 @@ footer{margin-top:18px; text-align:center; font-size:12px; color:var(--faint)}
     <pre class="log" id="log-text"></pre>
   </div>
 </div>
+<div class="selbar" id="selbar" hidden role="region" aria-live="polite">
+  <span class="selbar-text" id="selbar-text"></span>
+  <button class="btn good" id="selbar-go"></button>
+  <button class="btn ghost small" id="selbar-clear" data-i18n="sel.clear"></button>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -468,6 +500,8 @@ fr: {
   "vids.seed_hard":"Lien dur : aussi présent dans {0}. Le convertir ne libère de la place qu'après la suppression du torrent.",
   "vids.seed_hard_unknown":"Lien dur ({0} noms) : présent ailleurs, emplacement non trouvé. Le convertir ne libère de la place qu'après la suppression de l'autre copie.",
   "vids.seed_sym":"Lien symbolique vers {0}. Le convertir ne libère pas de place tant que la cible existe.",
+  "opt.title":"Options","opt.s_seed":"seed ignoré","opt.s_light":"légers ignorés","opt.s_dv":"Dolby Vision ignoré","opt.s_dv_on":"Dolby Vision converti","opt.s_hwdec":"décodage GPU",
+  "sel.clear":"Désélectionner","sel.bar":"<b>{0}</b> vidéo(s) · {1} · gain estimé <span class=\"save\">−{2}</span>",
   "opt.skip_seed":"Ignorer les fichiers en seed","opt.skip_seed_hint":"Liés à un fichier de torrent (lien dur ou symbolique) : la conversion ne libère pas de place tant que le torrent existe, et le nouveau fichier n'est plus seedable.",
   "conv.skip_seed":"{0} en seed","kpi.pending":"{0} conversion(s) · +{1} en attente",
   "st.total_pending":"+{0} en attente : {1} retenus par le seed, {2} en copies conservées","st.held":"seed","st.copy":"copie",
@@ -529,7 +563,7 @@ fr: {
   "@err.not_in_lib":"Ce dossier n'est dans aucune bibliothèque active","@err.codec":"Codec inconnu : {0}","@err.job_404":"Tâche introuvable","@err.lib_404":"Bibliothèque introuvable",
   "@err.theme_name":"Donnez un nom au thème","@err.theme_long":"Nom trop long (60 caractères au plus)","@err.css_empty":"Le CSS est vide","@err.css_big":"CSS trop gros (512 Ko au plus)",
   "@err.theme_404":"Thème introuvable","@err.theme_builtin":"Les thèmes intégrés ne se modifient pas : dupliquez-le pour créer le vôtre",
-  "@db.read":"Base {0} illisible : {1}","@db.write":"Écriture de {0} impossible : {1}"
+  "@db.frozen":"La base {0} était illisible au démarrage ({1}). Pour ne rien écraser, AeroFlow ne l'écrit pas pendant cette session : rien ne sera enregistré. Redémarrez le conteneur une fois le problème réglé.","@db.read":"Base {0} illisible : {1}","@db.write":"Écriture de {0} impossible : {1}"
 },
 en: {
   "subtitle":"Shrink your video library — H.265, AV1 and AV2 with ffmpeg",
@@ -554,6 +588,8 @@ en: {
   "vids.seed_hard":"Hard link: also present in {0}. Converting it frees space only once the torrent is removed.",
   "vids.seed_hard_unknown":"Hard link ({0} names): present elsewhere, location not found. Converting it frees space only once the other copy is removed.",
   "vids.seed_sym":"Symbolic link to {0}. Converting it frees no space while the target exists.",
+  "opt.title":"Options","opt.s_seed":"seeding skipped","opt.s_light":"light skipped","opt.s_dv":"Dolby Vision skipped","opt.s_dv_on":"Dolby Vision converted","opt.s_hwdec":"GPU decoding",
+  "sel.clear":"Unselect","sel.bar":"<b>{0}</b> video(s) · {1} · estimated saving <span class=\"save\">−{2}</span>",
   "opt.skip_seed":"Skip seeding files","opt.skip_seed_hint":"Linked to a torrent file (hard or symbolic link): converting frees no space while the torrent exists, and the new file can no longer be seeded.",
   "conv.skip_seed":"{0} seeding","kpi.pending":"{0} conversion(s) · +{1} pending",
   "st.total_pending":"+{0} pending: {1} held by seeding, {2} in kept copies","st.held":"seed","st.copy":"copy",
@@ -615,7 +651,7 @@ en: {
   "@err.not_in_lib":"This folder is not in any enabled library","@err.codec":"Unknown codec: {0}","@err.job_404":"Job not found","@err.lib_404":"Library not found",
   "@err.theme_name":"Give the theme a name","@err.theme_long":"Name too long (60 characters max)","@err.css_empty":"The CSS is empty","@err.css_big":"CSS too big (512 KB max)",
   "@err.theme_404":"Theme not found","@err.theme_builtin":"Built-in themes cannot be edited: duplicate one to make your own",
-  "@db.read":"Database {0} unreadable: {1}","@db.write":"Cannot write {0}: {1}"
+  "@db.frozen":"The database {0} could not be read at startup ({1}). To avoid overwriting it, AeroFlow does not write it during this session: nothing will be saved. Restart the container once the problem is fixed.","@db.read":"Database {0} unreadable: {1}","@db.write":"Cannot write {0}: {1}"
 }};
 const ENC_LABEL = {
   hevc_nvenc:["NVIDIA NVENC (H.265)","NVIDIA NVENC (H.265)"], hevc_qsv:["Intel Quick Sync (H.265)","Intel Quick Sync (H.265)"],
@@ -824,6 +860,13 @@ function updateSel(){
   const skip=[]; if(seed) skip.push(t("conv.skip_seed",seed)); if(light) skip.push(t("conv.skip_light",light)); if(dv) skip.push(t("conv.skip_dv",dv));
   if (skip.length) html += t("conv.sel_skip", light+seed+dv, skip.join(", "));
   if (hdr) html += t("conv.with_hdr", hdr);
+  const sum=[]; if($("skipseed").checked) sum.push(t("opt.s_seed")); if($("skiplight").checked) sum.push(t("opt.s_light"));
+  sum.push(t($("allowdv").checked? "opt.s_dv_on" : "opt.s_dv")); if($("hwdec").checked && !$("hwdec").disabled) sum.push(t("opt.s_hwdec"));
+  $("optsum").textContent = sum.join(" · ");
+  state.selKept = kept.length;
+  $("selbar-text").innerHTML = t("sel.bar", kept.length, fmtSize(size), fmtSize(gain));
+  $("selbar-go").textContent = $("go").textContent; $("selbar-go").disabled = $("go").disabled;
+  showSelbar();
   $("selinfo").innerHTML = html;
 }
 
@@ -953,12 +996,11 @@ function renderLibs(){
   $("libs").innerHTML = state.libraries.length ? state.libraries.map(l=>{
     const vids=state.videos.filter(v=>v.library===l.id), size=vids.reduce((a,v)=>a+v.size,0);
     return `<div class="lib ${l.enabled?"":"off"}">
-      <div class="lib-head"><b title="${esc(l.name)}">${esc(l.name)}</b><span class="kind k-${esc(l.kind)}">${t("kind."+l.kind)}</span></div>
-      <div class="lib-path" title="${esc(l.path)}">${esc(l.path)}</div>
+      <div class="lib-main"><b title="${esc(l.name)}">${esc(l.name)}</b><span class="kind k-${esc(l.kind)}">${t("kind."+l.kind)}</span><span class="lib-path" title="${esc(l.path)}">${esc(l.path)}</span></div>
       <div class="lib-stat">${l.enabled? t("libs.stat", vids.length, fmtSize(size)) : t("libs.disabled")}</div>
       <div class="lib-acts"><button class="btn small" data-scan="${esc(l.path)}">${t("libs.scan")}</button><button class="btn ghost small" data-ren="${l.id}">${t("libs.rename")}</button><button class="btn ghost small" data-tog="${l.id}">${t(l.enabled?"libs.disable":"libs.enable")}</button><button class="btn danger small" data-del="${l.id}">${t("libs.remove")}</button></div>
     </div>`; }).join("")
-    : `<div class="empty" style="grid-column:1/-1">${t("libs.empty")}</div>`;
+    : `<div class="empty">${t("libs.empty")}</div>`;
   const sel=$("flib"), prev=state.lib;
   sel.innerHTML = `<option value="all">${t("libs.all")}</option>` + state.libraries.map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join("");
   sel.value = state.libraries.some(l=>String(l.id)===prev)? prev : "all"; state.lib=sel.value;
@@ -1256,6 +1298,17 @@ $("tm-save").addEventListener("click",async()=>{
 document.addEventListener("keydown",(ev)=>{ if(ev.key!=="Escape") return;
   if(!$("logmodal").hidden){ $("logmodal").hidden=true; clearTimeout(lg.timer); }
   else if(!$("thememgr").hidden){ closeEditor(); $("thememgr").hidden=true; } });
+
+/* Floating action bar: shown while videos are selected and the real
+   Convert button is off screen (long table, stacked layouts). */
+let goVisible = true;
+function showSelbar(){ $("selbar").hidden = !(state.selKept>0 && !goVisible && location.hash!=="#stats"); }
+if ("IntersectionObserver" in window){
+  new IntersectionObserver((ents)=>{ goVisible = ents[0].isIntersecting; showSelbar(); }, { threshold: 0.6 }).observe($("go"));
+}
+$("selbar-go").addEventListener("click",()=>$("go").click());
+$("selbar-clear").addEventListener("click",()=>{ state.selected.clear(); renderLib(); });
+window.addEventListener("hashchange", showSelbar);
 
 applyI18n(); renderQ(); renderHw(); updateSel(); pollInfo(); pollLib(); pollJobs(); showView(); loadThemes();
 </script>

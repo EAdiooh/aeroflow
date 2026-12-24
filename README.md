@@ -97,7 +97,7 @@ With "Décodage GPU" (on by default), the source is decoded on the GPU too: CUDA
 
 ### ffmpeg logs
 
-Every job keeps its log: the full ffmpeg command, ffmpeg's output and AeroFlow's notes (encoder, HDR metadata, retries). Open it with **Journal** in the queue, live while the job runs, or download it. Logs live in `/config/logs/` and are deleted when you clear finished jobs.
+Every job keeps its log: the full ffmpeg command, ffmpeg's output and AeroFlow's notes (encoder, HDR metadata, retries). Open it with **Journal** in the queue, live while the job runs, or download it. Logs live in `/config/logs/` and are deleted when you clear finished jobs. Clearing only hides finished jobs from the queue: they stay in the history the statistics are built from.
 
 ## Themes
 
@@ -168,6 +168,8 @@ Everything is stored in `/config/aeroflow.db`, a real SQLite 3 file written by b
 API messages are keys such as `@ack.lib_added|Movies`, which the page translates; job and scan messages work the same way.
 
 Every save rewrites a table inside one transaction (`BEGIN … COMMIT`), so a crash leaves either the old or the new version, never a half-written file. A dedicated thread is the only database writer: HTTP requests, scans and encodes mark the state as changed, and that thread saves it within half a second, even during a long encode.
+
+If the database cannot be read at startup (locked by a backup, a second instance on the same `/config`…), AeroFlow retries for about 15 seconds. If it still fails, it starts without writing to the database for the whole session, so it never overwrites your data with an empty state. The error is shown in the status bar; restart the container once the problem is fixed. Never run two AeroFlow instances on the same `/config`.
 
 A job interrupted by a container stop starts again from the beginning. Temporary `.name.aeroflow-<id>.mkv` files left by a hard stop are deleted on the next scan, unless they belong to a job about to resume. An old `history.json` (AeroFlow 0.1.0) is imported once, then renamed to `history.json.migrated`.
 

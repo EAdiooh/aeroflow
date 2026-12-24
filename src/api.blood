@@ -261,8 +261,11 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
                 http.Response.json(status, a)
             }
             4 => {
-                let jobs = std.sync.Shared.with_mutex(st, { s => s.jobs.clone() })
-                let stats = stats_of(jobs)
+                let all = std.sync.Shared.with_mutex(st, { s => s.jobs.clone() })
+                // Totals cover the whole history; the list only what is not archived.
+                let stats = stats_of(all)
+                let jobs = all.clone()
+                jobs.retain({ j => !j.archived })
                 http.Response.json(200, JobsView { jobs, stats })
             }
             5 => {
@@ -336,13 +339,21 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
                 else { http.Response.json(404, ack(false, "@err.job_404", 0)) }
             }
             8 => {
+                // Finished jobs leave the queue view but stay in the history the
+                // statistics are built from. Failed / cancelled ones carry no
+                // statistics and are dropped for good.
                 let (removed, gone_ids, data_dir) = std.sync.Shared.with_mutex(st, { mut s =>
-                    let before = s.jobs.len()
                     let gone = Vec.new<u64>()
-                    for j in s.jobs { if !(j.status == "queued" || j.status == "running") { gone.push(j.id) } }
-                    s.jobs.retain({ j => j.status == "queued" || j.status == "running" })
+                    let count: u64 = 0
+                    for j in mut s.jobs {
+                        if j.archived || j.status == "queued" || j.status == "running" { continue }
+                        gone.push(j.id)
+                        count = count + 1
+                        j.archived = true
+                    }
+                    s.jobs.retain({ j => !(j.archived && (j.status == "failed" || j.status == "cancelled")) })
                     s.jobs_dirty = true
-                    (before - s.jobs.len(), gone, s.data_dir.clone())
+                    (count, gone, s.data_dir.clone())
                 })
                 for id in gone_ids { let _ = try std.sys.Fs.remove(log_path(data_dir, id)) }
                 http.Response.json(200, ack(true, "@ack.cleared|$removed", removed))

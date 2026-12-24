@@ -36,9 +36,18 @@ pub fn main() -> u8 {
         let _ = try std.sys.Fs.make_dir_all(data)
         let page = read_page(web, "index.html")
         let default_theme = env_or("AEROFLOW_THEME", "aero")
-        let loaded = load_all(data)
-        let db_error = loaded.error
-        if db_error != "" { std.sys.Stdio.eprintln("aeroflow: $db_error") }
+        // A database that cannot be read right now (locked by a backup, another
+        // instance…) gets a few retries before AeroFlow gives up on it.
+        let loaded = loop (attempt: u64 = 1) {
+            let l = load_all(data)
+            if l.error == "" || attempt >= 10 { break l }
+            std.sys.Stdio.eprintln("aeroflow: base illisible, nouvel essai ($attempt/10)…")
+            std.sys.Clock.sleep(std.time.millis(1500))
+            continue(attempt + 1)
+        }
+        let db_frozen = loaded.error != ""
+        let db_error = if db_frozen { "@db.frozen|${db_path(data)}|${loaded.error}" } else { "" }
+        if db_frozen { std.sys.Stdio.eprintln("aeroflow: ${loaded.error} — la base ne sera pas écrite pendant cette session") }
         let jobs = loaded.jobs
         let videos = loaded.videos
         let libraries = loaded.libraries
@@ -60,7 +69,7 @@ pub fn main() -> u8 {
         themes.append_move(move loaded.themes)
 
         let st = std.sync.Shared.new_mutex(State {
-            jobs, next_id, jobs_dirty: false, videos_dirty: false, libs_dirty: seeded, lib_rev: 1, themes_dirty: false, themes, default_theme, next_theme_n, db_error,
+            jobs, next_id, jobs_dirty: false, videos_dirty: false, libs_dirty: seeded, lib_rev: 1, db_frozen, themes_dirty: false, themes, default_theme, next_theme_n, db_error,
             libraries, next_lib_id, videos, scanning: false, scan_requested: true, scan_scope: "",
             scan_done: 0, scan_total: 0, scan_message: "",
             encoders: Vec.new<Encoder>(), encoders_ready: false,
