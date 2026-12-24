@@ -51,7 +51,7 @@ AeroFlow ships an Unraid template (`unraid/aeroflow.xml`) and a prebuilt image, 
 
 **Intel Quick Sync / AMD**
 1. Install **Intel-GPU-TOP** (Intel) or **Radeon-TOP** (AMD); they load the driver and expose `/dev/dri`.
-2. Set **GPU device (Intel / AMD)** to `/dev/dri`. The render group is joined automatically at startup.
+2. At the bottom of the container form: **Add another Path, Port, Variable, Label or Device** ▸ Config Type **Device** ▸ Value `/dev/dri`. The render group is joined automatically at startup. (The template has no empty device field on purpose: Unraid would pass `--device=''` and Docker refuses to start.)
 
 **Updating**: *Docker ▸ Check for Updates* pulls the newest `latest` image.
 
