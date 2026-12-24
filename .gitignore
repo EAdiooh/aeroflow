@@ -10,3 +10,4 @@
 /config/
 /media/
 .DS_Store
+.env

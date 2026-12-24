@@ -1,160 +1,164 @@
 # AeroFlow 🫧
 
-Un petit « FileFlows » maison : AeroFlow parcourt votre vidéothèque (films, séries…), affiche la taille, le codec, la résolution et le débit de chaque fichier, estime la place à gagner, puis réencode avec **ffmpeg** en **H.265**, **AV1** ou **AV2** (si votre ffmpeg sait le faire). Quand un GPU est passé au conteneur, il est utilisé.
+A small home-grown "FileFlows": AeroFlow walks your video library (movies, TV shows…), shows the size, codec, resolution and bitrate of every file, estimates how much space you could save, then re-encodes with **ffmpeg** to **H.265**, **AV1** or **AV2** (when your ffmpeg can). When a GPU is passed into the container, it is used.
 
-- Serveur écrit en **[Blood](https://github.com/anomalyco/blood)** (v0.0.22) : `src/*.blood`
-- Base de données **SQLite** via **bsqlite**, le moteur SQLite 3 écrit entièrement en Blood (`pkg/bsqlite` du dépôt Blood)
-- Une interface web sans framework (`web/index.html`), habillée par des **thèmes CSS** interchangeables (voir [Thèmes](#thèmes))
-- Tourne dans **Docker** (Ubuntu 24.04 + ffmpeg 6.1), pensé pour une stack **\*arr** (Sonarr, Radarr…)
+- Server written in **[Blood](https://github.com/anomalyco/blood)** (v0.0.22): `src/*.blood`
+- **SQLite** database through **bsqlite**, the SQLite 3 engine written entirely in Blood (`pkg/bsqlite` in the Blood repository)
+- One framework-free web page (`web/index.html`) dressed by interchangeable **CSS themes** (see [Themes](#themes)). The UI text is in French.
+- Runs in **Docker** (Ubuntu 24.04 + ffmpeg 6.1) and is built to sit in an **\*arr** stack (Sonarr, Radarr…)
 
-## Démarrage rapide
+## Quick start
 
 ```sh
-DATA_ROOT=/data docker compose up -d --build
-# puis ouvrez http://localhost:8080 et ajoutez vos bibliothèques
+cp .env.example .env      # set DATA_ROOT, PUID / PGID, port…
+docker compose up -d --build
+# then open http://localhost:8080 and add your libraries
 ```
 
-| Votre machine | Commande |
+`.env.example` lists every setting `docker-compose.yml` reads: `DATA_ROOT`, `CONFIG_DIR`, `HOST_PORT`, `PUID`, `PGID`, `UMASK`, `TZ`, `AEROFLOW_THEME`, `AEROFLOW_DISABLE_GPU`.
+
+| Your machine | Command |
 |---|---|
-| CPU seul | `docker compose up -d --build` |
-| GPU NVIDIA | `docker compose -f docker-compose.yml -f docker-compose.nvidia.yml up -d --build` |
-| GPU Intel / AMD | `docker compose -f docker-compose.yml -f docker-compose.vaapi.yml up -d --build` |
+| CPU only | `docker compose up -d --build` |
+| NVIDIA GPU | `docker compose -f docker-compose.yml -f docker-compose.nvidia.yml up -d --build` |
+| Intel / AMD GPU | `docker compose -f docker-compose.yml -f docker-compose.vaapi.yml up -d --build` |
 
-Pour NVIDIA, l'hôte doit avoir le pilote NVIDIA et le **NVIDIA Container Toolkit**.
+For NVIDIA, the host needs the NVIDIA driver and the **NVIDIA Container Toolkit**.
 
-## Dans une stack *arr
+## In an *arr stack
 
-- **Même montage que Sonarr / Radarr.** Montez la même racine (`/data` dans le guide TRaSH) au même endroit. Les chemins sont alors identiques dans tous les conteneurs.
-- **Bibliothèques dynamiques.** Rien à déclarer dans l'environnement : ajoutez, renommez, désactivez ou retirez vos bibliothèques depuis l'interface, avec un explorateur de dossiers (par exemple `/data/media/movies` en films, `/data/media/tv` en séries). Elles sont enregistrées dans la base. Deux bibliothèques ne peuvent pas se chevaucher, et retirer une bibliothèque ne supprime aucun fichier.
-- **`PUID` / `PGID` / `UMASK`**, comme les images linuxserver.io. Mettez les mêmes valeurs que vos autres conteneurs : les fichiers convertis appartiennent alors au même utilisateur, et Sonarr / Radarr peuvent toujours les renommer ou les remplacer. L'accès GPU (`/dev/dri`) est conservé automatiquement.
-- **Attention au remplacement.** Avec « Remplacer l'original », un `film.mp4` devient `film.mkv`. Lancez ensuite un « Rescan » dans Sonarr / Radarr pour qu'ils voient le nouveau fichier.
+- **Same mount as Sonarr / Radarr.** Mount the same root (`/data` in the TRaSH guides) at the same place, so paths are identical in every container.
+- **Libraries are managed from the UI.** Nothing to declare in the environment: add, rename, disable or remove libraries from the web interface, with a folder browser (for example `/data/media/movies` as movies, `/data/media/tv` as TV shows). They are stored in the database. Two libraries cannot overlap, and removing a library never deletes a file.
+- **`PUID` / `PGID` / `UMASK`**, like linuxserver.io images. Use the same values as your other containers: converted files then belong to the same user, so Sonarr / Radarr can still rename or replace them. GPU access (`/dev/dri`) is kept automatically.
+- **Mind the replace option.** With "Remplacer l'original" (replace original), `movie.mp4` becomes `movie.mkv`. Run a "Rescan" in Sonarr / Radarr afterwards so they pick up the new file.
 
-## Utilisation
+## Usage
 
-1. Ajoutez vos bibliothèques (**+ ajouter**). Chaque ajout lance l'analyse de ce dossier ; les fichiers déjà connus et inchangés ne sont pas réanalysés.
-   - **Analyser** sur une bibliothèque, ou **analyser ce dossier** dans l'explorateur, réanalyse seulement ce dossier (par exemple une série après un nouvel épisode).
-   - **Relancer l'analyse** reprend toutes les bibliothèques actives.
-2. Le filtre **À optimiser** montre les vidéos en H.264, MPEG-4, MPEG-2, VC-1, etc. Triez par taille et cochez ce que vous voulez convertir.
-3. Choisissez le codec, l'encodeur (**Automatique** prend le premier qui marche, GPU en premier), la qualité et la vitesse, puis **Convertir**.
-4. La file d'attente affiche la progression, la vitesse, le temps restant et le gain final. Vous pouvez annuler une tâche ou la relancer.
+1. Add your libraries (**+ Ajouter**). Each new library is scanned right away; files that are already known and unchanged are not probed again.
+   - **Analyser** on a library, or **Analyser ce dossier** in the folder browser, rescans only that folder (for example a show after a new episode).
+   - **Relancer l'analyse** rescans every enabled library.
+2. The **À optimiser** (to optimise) filter lists videos in H.264, MPEG-4, MPEG-2, VC-1 and so on. Sort by size and tick what you want to convert.
+3. Pick the codec, the encoder (**Automatique** takes the first one that works, GPU first), the quality and the speed, then **Convertir**.
+4. The queue shows progress, speed, time left and the final saving. You can cancel or retry a job.
 
-Pendant l'encodage, ffmpeg écrit dans un fichier caché (`.nom.aeroflow-<id>.mkv`) à côté de la source. Ensuite :
+While encoding, ffmpeg writes to a hidden file (`.name.aeroflow-<id>.mkv`) next to the source. Then:
 
-- si le résultat **n'est pas plus léger**, il est supprimé et l'original est conservé (la tâche est marquée « Ignoré ») ;
-- sinon, avec **Remplacer l'original**, la source est supprimée et remplacée par `nom.mkv` ;
-- sans cette option, une copie `nom.x265.mkv` ou `nom.av1.mkv` est créée à côté.
+- if the result is **not smaller**, it is deleted and the original is kept (the job is marked "Ignoré", skipped);
+- otherwise, with **replace original**, the source is deleted and replaced by `name.mkv`;
+- without that option, a copy `name.x265.mkv` or `name.av1.mkv` is written next to it.
 
-Toutes les pistes audio, sous-titres et pièces jointes sont copiées telles quelles. Seule la vidéo est réencodée, en MKV.
+Every audio, subtitle and attachment track is copied as is. Only the video is re-encoded, into MKV.
 
-## Thèmes
+## Themes
 
-Un thème = **un fichier CSS** chargé après le style de base de la page. Le bouton **🎨 Thème** liste les thèmes disponibles et change d'apparence instantanément. Le choix est mémorisé dans le navigateur (cookie `aeroflow_theme`).
+A theme is **one CSS file** loaded after the page's base style. The **🎨 Thème** button lists the available themes and switches instantly. The choice is remembered per browser (`aeroflow_theme` cookie).
 
-Thèmes intégrés (`web/themes/`) :
-- **Frutiger Aero** (`aero.css`) : ciel, herbe, bulles, verre dépoli, boutons « aqua ».
-- **Blood** (`blood.css`) : la DA de [blood-lang.org](https://blood-lang.org). Fond noir, encre rouge `#dc1f3a`, logo Anton, monospace, marqueurs tamponnés, barres hachurées, titres en colonne à gauche.
+Built-in themes (`web/themes/`):
+- **Frutiger Aero** (`aero.css`): sky, grass, bubbles, frosted glass, glossy "aqua" buttons.
+- **Blood** (`blood.css`): the art direction of [blood-lang.org](https://blood-lang.org). Black ground, red ink `#dc1f3a`, Anton wordmark, monospace text, stamped markers, hatched bars, section titles in a left column.
 
-**Créer son thème** : *🎨 Thème ▸ Gérer les thèmes…*
-- **+ Nouveau thème** part d'un modèle qui ne fait que redéfinir les variables du style de base (`--bg`, `--fg`, `--accent`, `--card-bg`, `--radius`, `--font`, couleurs des graphiques `--pie-*`…). Une quinzaine de lignes suffisent pour un thème complet.
-- **Dupliquer** Aero ou Blood pour tout restyler (mises en page, décor, polices).
-- **Importer un .css**, ou **Télécharger** un thème pour le partager.
-- L'**aperçu en direct** applique le CSS à la page pendant que vous tapez. Les thèmes perso sont enregistrés dans la base SQLite. Les thèmes intégrés ne se modifient pas : dupliquez-les.
+**Making your own theme**: *🎨 Thème ▸ Gérer les thèmes…*
+- **+ Nouveau thème** starts from a template that only redefines the base style's variables (`--bg`, `--fg`, `--accent`, `--card-bg`, `--radius`, `--font`, chart colours `--pie-*`…). About fifteen lines make a complete theme.
+- **Dupliquer** (duplicate) Aero or Blood to restyle everything: layout, decoration, fonts.
+- **Import a .css** file, or **download** a theme to share it.
+- **Live preview** applies the CSS to the page as you type. Custom themes are stored in the SQLite database. Built-in themes cannot be edited: duplicate them instead.
 
-La page fournit des ressources SVG que les thèmes peuvent utiliser : le filtre `#stamp` (bords tamponnés), le motif `#hatch` (hachures) et le dégradé `#aquafill`.
+The page provides SVG resources themes can use: the `#stamp` filter (rough stamped edges), the `#hatch` pattern and the `#aquafill` gradient.
 
-> Un thème perso est du CSS servi à tous les navigateurs de l'instance. Comme le reste de l'interface, il n'y a pas d'authentification : n'exposez pas AeroFlow sur Internet sans proxy authentifié.
+> A custom theme is CSS served to every browser of the instance. Like the rest of the UI there is no authentication: do not expose AeroFlow to the Internet without an authenticating proxy.
 
-## Statistiques
+## Statistics
 
-L'onglet **Statistiques** (`#stats`) affiche :
+The **Statistiques** tab (`#stats`) shows:
 
-- le total libéré, le nombre de conversions, le gain moyen et le record ;
-- une courbe de l'espace gagné cumulé au fil du temps. Les conversions faites avant la version 0.2 n'ont pas de date et apparaissent « avant le suivi » ;
-- le gain de chaque fichier, rangé comme sur le disque : bibliothèque ▸ série ▸ saison ▸ épisodes, dépliable. Un film seul dans son dossier (`Heat (1995)/Heat (1995).mkv`) tient sur une ligne. Les séries et les films se trient par gain, par % ou par nom ; les saisons et épisodes restent dans l'ordre. Chaque dossier a un lien **analyser**.
+- total space freed, number of conversions, average saving and the biggest single saving;
+- a curve of cumulative space saved over time. Conversions made before finish times were recorded (AeroFlow 0.2) have no date and show up as "avant le suivi" (before tracking);
+- three before / after donuts: the library by codec before the conversions, the library now, and converted files split into what is left and what was saved;
+- the saving of every file, laid out as on disk: library ▸ show ▸ season ▸ episodes, collapsible. A movie alone in its folder (`Heat (1995)/Heat (1995).mkv`) takes a single line. Shows and movies sort by saving, by % or by name; seasons and episodes stay in order. Every folder has an **analyser** (rescan) link.
 
-## Encodeurs
+## Encoders
 
-Au démarrage, AeroFlow fait un essai d'encodage de 8 images avec chaque encodeur. Seuls ceux qui fonctionnent réellement sont proposés (un encodeur listé par ffmpeg peut ne pas marcher sans son GPU ou son pilote).
+At startup, AeroFlow test-encodes 8 frames with every encoder. Only those that really work are offered: an encoder listed by ffmpeg can still fail without its GPU or driver.
 
 | Codec | GPU | CPU |
 |---|---|---|
-| H.265 | `hevc_nvenc`, `hevc_qsv`, `hevc_vaapi` | `libx265` (10 bits) |
-| AV1 | `av1_nvenc` (RTX 40+), `av1_qsv` (Arc), `av1_vaapi` | `libsvtav1` (10 bits), `libaom-av1` |
-| AV2 | — | détecté si présent (`libavm`…) |
+| H.265 | `hevc_nvenc`, `hevc_qsv`, `hevc_vaapi` | `libx265` (10-bit) |
+| AV1 | `av1_nvenc` (RTX 40+), `av1_qsv` (Arc), `av1_vaapi` | `libsvtav1` (10-bit), `libaom-av1` |
+| AV2 | — | detected when present (`libavm`…) |
 
-**Avant de convertir, l'interface dit où le travail se fera.** Chaque codec porte une étiquette GPU ou CPU, et un encart indique le matériel exact (nom du GPU lu par `nvidia-smi` ou `vainfo`). Quand un codec part sur le processeur alors qu'un GPU est présent, l'encart explique pourquoi. Exemple : une GTX 1060 encode le H.265 en NVENC mais pas l'AV1, qui demande une RTX 40xx ; l'AV1 passe donc sur le CPU (SVT-AV1), bien plus lentement. Le bouton Convertir, le message de confirmation et la file d'attente rappellent aussi GPU ou CPU.
+**Before converting, the UI tells you where the work will run.** Each codec carries a GPU or CPU tag, and a notice names the exact hardware (GPU name read from `nvidia-smi` or `vainfo`). When a codec falls back to the CPU although a GPU is present, the notice explains why. Example: a GTX 1060 encodes H.265 with NVENC but not AV1, which needs an RTX 40 series card, so AV1 runs on the CPU (SVT-AV1), much more slowly. The convert button, the confirmation message and the queue also say GPU or CPU.
 
-Valeurs de qualité conseillées pour garder une qualité identique à l'œil : **H.265 ≈ 22-24**, **AV1 ≈ 28-32**. Plus la valeur est basse, meilleure est la qualité et plus le fichier est gros.
+Suggested quality values for a visually identical result: **H.265 ≈ 22-24**, **AV1 ≈ 28-32**. Lower means better quality and a bigger file.
 
-> **AV2** : la spécification existe, mais aucune version stable de ffmpeg n'intègre encore d'encodeur AV2. Le bouton AV2 reste grisé tant que le ffmpeg du conteneur n'en propose pas. Si vous compilez un ffmpeg avec l'encodeur de référence AVM, AeroFlow le détectera.
+> **AV2**: the specification exists, but no stable ffmpeg release ships an AV2 encoder yet. The AV2 option stays greyed out until the container's ffmpeg offers one. If you build ffmpeg with the AVM reference encoder, AeroFlow will detect it.
 
-## Configuration (variables d'environnement)
+## Configuration (environment variables)
 
-| Variable | Défaut | Rôle |
+| Variable | Default | Purpose |
 |---|---|---|
-| `AEROFLOW_PORT` | `8080` | port HTTP |
-| `AEROFLOW_BROWSE_ROOT` | `/data` | l'explorateur de dossiers ne remonte pas au-dessus |
-| `AEROFLOW_MEDIA_DIR` | — | facultatif : crée une première bibliothèque à la toute première installation |
-| `PUID` / `PGID` | `1000` | utilisateur et groupe du processus (`0` = root) |
-| `UMASK` | `002` | droits des fichiers créés |
-| `AEROFLOW_DATA_DIR` | `/config` | base SQLite `aeroflow.db` (bibliothèques, historique, cache) |
-| `AEROFLOW_WEB_DIR` | `/app/web` | dossier contenant `index.html` |
-| `AEROFLOW_DISABLE_GPU` | `0` | `1` = encodeurs logiciels uniquement |
-| `AEROFLOW_THEME` | `aero` | thème par défaut des navigateurs qui n'en ont pas choisi (`aero`, `blood` ou `perso-N`) |
+| `AEROFLOW_PORT` | `8080` | HTTP port |
+| `AEROFLOW_BROWSE_ROOT` | `/data` | the folder browser never goes above this path |
+| `AEROFLOW_MEDIA_DIR` | — | optional: creates a first library on a brand-new install |
+| `PUID` / `PGID` | `1000` | user and group the process runs as (`0` = root) |
+| `UMASK` | `002` | permissions of created files |
+| `AEROFLOW_DATA_DIR` | `/config` | SQLite database `aeroflow.db` (libraries, history, cache, themes) |
+| `AEROFLOW_WEB_DIR` | `/app/web` | folder holding `index.html` and `themes/` |
+| `AEROFLOW_DISABLE_GPU` | `0` | `1` = software encoders only |
+| `AEROFLOW_THEME` | `aero` | default theme for browsers that have not picked one (`aero`, `blood` or `perso-N`) |
 
-## Persistance
+## Persistence
 
-Tout est stocké dans `/config/aeroflow.db`, un vrai fichier SQLite 3 écrit par bsqlite. Vous pouvez l'ouvrir avec `sqlite3` ou DB Browser, de préférence quand AeroFlow est arrêté.
+Everything is stored in `/config/aeroflow.db`, a real SQLite 3 file written by bsqlite. You can open it with `sqlite3` or DB Browser, preferably while AeroFlow is stopped.
 
-- **`libraries`** : les bibliothèques (nom, dossier, type, activée).
-- **`themes`** : les thèmes perso (nom, CSS).
-- **`jobs`** : la file et l'historique des conversions, avec leur date de fin.
-- **`media`** : le résultat du dernier scan. Il sert de cache ffprobe : au redémarrage, la bibliothèque s'affiche tout de suite et seuls les fichiers nouveaux ou modifiés (taille ou date) sont réanalysés.
+- **`libraries`**: the libraries (name, folder, kind, enabled).
+- **`themes`**: custom themes (name, CSS).
+- **`jobs`**: the queue and conversion history, with finish time and source codec.
+- **`media`**: the result of the last scan. It is the ffprobe cache: after a restart the library shows up immediately, and only new or changed files (size or date) are probed again.
 
-Chaque sauvegarde réécrit une table dans une transaction (`BEGIN … COMMIT`). Un arrêt brutal laisse donc l'ancienne ou la nouvelle version, jamais un fichier à moitié écrit. Un thread dédié est le seul à écrire dans la base : les requêtes HTTP, l'analyse et l'encodage marquent l'état comme modifié, et il l'enregistre dans la demi-seconde, même pendant un long encodage.
+Every save rewrites a table inside one transaction (`BEGIN … COMMIT`), so a crash leaves either the old or the new version, never a half-written file. A dedicated thread is the only database writer: HTTP requests, scans and encodes mark the state as changed, and that thread saves it within half a second, even during a long encode.
 
-Une tâche interrompue par un arrêt du conteneur repart automatiquement depuis le début. Les fichiers temporaires `.nom.aeroflow-<id>.mkv` laissés par un arrêt brutal sont supprimés au scan suivant, sauf s'ils appartiennent à une tâche qui va reprendre. Un ancien `history.json` (AeroFlow 0.1.0) est importé une fois, puis renommé en `history.json.migrated`.
+A job interrupted by a container stop starts again from the beginning. Temporary `.name.aeroflow-<id>.mkv` files left by a hard stop are deleted on the next scan, unless they belong to a job about to resume. An old `history.json` (AeroFlow 0.1.0) is imported once, then renamed to `history.json.migrated`.
 
-> bsqlite est, comme Blood, en pré-alpha. Il passe la suite ACID du projet, mais sauvegardez `aeroflow.db` si l'historique compte pour vous.
+> Like Blood, bsqlite is pre-alpha. It passes the project's ACID suite, but back up `aeroflow.db` if the history matters to you.
 
 ## Architecture
 
 ```
-src/main.blood    démarrage, configuration, threads, serveur HTTP (arrêt propre sur SIGTERM)
-src/api.blood     routes REST + page web
-src/store.blood   persistance SQLite (bsqlite) : bibliothèques, tâches, cache, migrations ; thread d'écriture
-docker/entrypoint.sh  PUID/PGID/UMASK et groupes GPU
-src/scan.blood    parcours des bibliothèques (complet ou un seul dossier), ffprobe, thread d'analyse
-src/encode.blood  détection GPU/encodeurs, arguments ffmpeg, thread d'encodage, progression
-src/model.blood   types partagés et utilitaires texte
-web/index.html    la page : structure, style de base (variables), JavaScript
-web/themes/*.css  thèmes intégrés : aero.css, blood.css (polices Anton + IBM Plex Mono via Google Fonts, repli Impact/Menlo hors ligne)
+src/main.blood        startup, configuration, threads, HTTP server (clean stop on SIGTERM)
+src/api.blood         REST routes, web page and theme CSS
+src/scan.blood        library walking (full or one folder), ffprobe, scanner thread
+src/encode.blood      GPU / encoder detection, ffmpeg arguments, encoder thread, progress
+src/store.blood       SQLite persistence (bsqlite): libraries, jobs, cache, themes, migrations; writer thread
+src/model.blood       shared types and text helpers
+docker/entrypoint.sh  PUID / PGID / UMASK and GPU groups
+web/index.html        the page: structure, base style (variables), JavaScript
+web/themes/*.css      built-in themes: aero.css, blood.css (Anton + IBM Plex Mono from Google Fonts, Impact / Menlo fallback offline)
 ```
 
-Les requêtes HTTP ne font que lire ou marquer l'état ; les tâches longues tournent dans les deux autres threads. Les tâches sont traitées **une à la fois**, pour ne pas saturer une session GPU.
+Four threads share the state: the HTTP server, the scanner, the encoder and the database writer. HTTP requests only read or flag the state; long work runs in the other threads. Jobs run **one at a time**, so a single GPU session is never overloaded.
 
-Quatre threads partagent l'état : le serveur HTTP, l'analyseur, l'encodeur et l'écrivain de la base.
+API:
+- info and videos: `GET /api/info`, `GET /api/library`, `GET /api/stats`
+- scanning: `POST /api/scan` (optional `{path}` = a single folder)
+- libraries: `GET /api/libraries`, `POST /api/libraries` (`{name, path, kind}`), `PUT /api/libraries/{id}` (`{name, kind, enabled}`), `DELETE /api/libraries/{id}`
+- folder browser: `POST /api/browse` (`{path}`)
+- themes: `GET /theme.css` (this browser's theme), `GET /themes/{id}`, `GET /api/themes`, `GET /api/themes/{id}`, `POST /api/themes` (`{name, css}`), `PUT /api/themes/{id}`, `DELETE /api/themes/{id}`
+- conversions: `GET /api/jobs`, `POST /api/jobs` (`{paths, codec, encoder, quality, preset, replace}`), `POST /api/jobs/{id}/cancel`, `POST /api/jobs/{id}/retry`, `POST /api/jobs/clear`
+- health: `GET /healthz`
 
-API :
-- infos et vidéos : `GET /api/info`, `GET /api/library`, `GET /api/stats`
-- analyse : `POST /api/scan` (`{path}` facultatif = un seul dossier)
-- bibliothèques : `GET /api/libraries`, `POST /api/libraries` (`{name, path, kind}`), `PUT /api/libraries/{id}` (`{name, kind, enabled}`), `DELETE /api/libraries/{id}`
-- explorateur : `POST /api/browse` (`{path}`)
-- thèmes : `GET /theme.css` (thème du navigateur), `GET /themes/{id}`, `GET /api/themes`, `GET /api/themes/{id}`, `POST /api/themes` (`{name, css}`), `PUT /api/themes/{id}`, `DELETE /api/themes/{id}`
-- conversions : `GET /api/jobs`, `POST /api/jobs` (`{paths, codec, encoder, quality, preset, replace}`), `POST /api/jobs/{id}/cancel`, `POST /api/jobs/{id}/retry`, `POST /api/jobs/clear`
-- santé : `GET /healthz`
-
-## Développement sans Docker
+## Development without Docker
 
 ```sh
-# compilateur Blood : https://github.com/anomalyco/blood/releases (clang 16+ requis)
+# Blood compiler: https://github.com/anomalyco/blood/releases (needs clang 16+)
 blood check && blood test
 blood build aeroflow.main -o aeroflow
 AEROFLOW_MEDIA_DIR=~/Videos AEROFLOW_DATA_DIR=./config AEROFLOW_WEB_DIR=./web ./aeroflow
 ```
 
-## À savoir
+Outside Docker the folder browser starts at `/` unless you set `AEROFLOW_BROWSE_ROOT`.
 
-- Blood est en **pré-alpha** (sortie publique le 22/12/2026) : son API peut changer d'une version à l'autre. La version est fixée dans le `Dockerfile` (`BLOOD_VERSION`).
-- Sur amd64, le **compilateur** Blood demande un CPU avec AVX2 (Haswell / Zen ou plus récent) pour construire l'image. Le binaire produit tourne sur n'importe quel x86-64.
-- L'interface n'a **pas d'authentification**. Ne l'exposez pas sur Internet sans proxy authentifié : elle peut supprimer des fichiers originaux.
+## Good to know
+
+- Blood is **pre-alpha** (first public release on 2026-12-22): its API can change between versions. The version is pinned in the `Dockerfile` (`BLOOD_VERSION`).
+- On amd64 the Blood **compiler** needs an AVX2 CPU (Haswell / Zen or newer) to build the image. The resulting binary runs on any x86-64.
+- The UI has **no authentication**. Do not expose it to the Internet without an authenticating proxy: it can delete original files.
