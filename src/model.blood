@@ -1,0 +1,194 @@
+namespace aeroflow
+
+/// One video file found in the media library.
+@derive(std.Json, Show)
+pub struct Video {
+    path: str,
+    rel: str,
+    name: str,
+    size: u64,
+    mtime: i64,
+    codec: str,
+    width: u64,
+    height: u64,
+    duration_s: f64,
+    bitrate: u64,
+    probed: bool,
+}
+
+/// One conversion request and where it stands.
+/// status: queued | running | done | skipped | failed | cancelled
+@derive(std.Json, Show)
+pub struct Job {
+    id: u64,
+    path: str,
+    name: str,
+    codec: str,
+    encoder: str,
+    quality: u64,
+    preset: str,
+    replace: bool,
+    status: str,
+    progress: f64,
+    speed: str,
+    in_size: u64,
+    out_size: u64,
+    duration_s: f64,
+    message: str,
+    output: str,
+    elapsed_s: u64,
+    cancel: bool,
+}
+
+/// An ffmpeg encoder AeroFlow knows how to drive.
+/// kind: cpu | nvidia | intel | vaapi
+@derive(std.Json, Show)
+pub struct Encoder {
+    name: str,
+    codec: str,
+    kind: str,
+    label: str,
+    available: bool,
+}
+
+/// Everything the HTTP layer and the background threads share.
+pub struct State {
+    jobs: Vec<Job>,
+    next_id: u64,
+    /// The job list / library changed since they were last written to the database.
+    jobs_dirty: bool,
+    videos_dirty: bool,
+    /// Last database error ("" when the last save worked).
+    db_error: str,
+    videos: Vec<Video>,
+    scanning: bool,
+    scan_requested: bool,
+    scan_done: u64,
+    scan_total: u64,
+    scan_message: str,
+    encoders: Vec<Encoder>,
+    encoders_ready: bool,
+    gpu_nvidia: bool,
+    gpu_dri: bool,
+    media_dir: str,
+    data_dir: str,
+    ffmpeg_version: str,
+}
+
+
+// ---------- JSON payloads ----------
+
+@derive(std.Json)
+pub struct LibraryView {
+    media_dir: str,
+    scanning: bool,
+    scan_done: u64,
+    scan_total: u64,
+    scan_message: str,
+    videos: Vec<Video>,
+}
+
+@derive(std.Json)
+pub struct Stats {
+    total_jobs: u64,
+    done: u64,
+    queued: u64,
+    running: u64,
+    failed: u64,
+    saved_bytes: u64,
+}
+
+@derive(std.Json)
+pub struct JobsView {
+    jobs: Vec<Job>,
+    stats: Stats,
+}
+
+@derive(std.Json)
+pub struct InfoView {
+    version: str,
+    media_dir: str,
+    ffmpeg_version: str,
+    encoders_ready: bool,
+    gpu_nvidia: bool,
+    gpu_dri: bool,
+    database: str,
+    db_error: str,
+    encoders: Vec<Encoder>,
+}
+
+@derive(std.Json)
+pub struct NewJobs {
+    paths: Vec<str>,
+    codec: str,
+    encoder: str,
+    quality: u64,
+    preset: str,
+    replace: bool,
+}
+
+@derive(std.Json)
+pub struct Ack {
+    ok: bool,
+    message: str,
+    count: u64,
+}
+
+pub fn ack(ok: bool, message: str, count: u64) -> Ack {
+    Ack { ok, message: message.clone(), count }
+}
+
+// ---------- small text helpers ----------
+
+/// ASCII lower-case copy of `s` (non-ASCII bytes kept as-is).
+pub fn lower(s: str) -> str {
+    let b = std.bytes.Bytes.with_capacity(s.len())
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c >= 65 && c <= 90 { b.push_byte(c + 32) } else { b.push_byte(c) }
+    }
+    std.text.from_utf8_lossy(b.view_of())
+}
+
+/// The file name without its last extension.
+pub fn stem(name: str) -> str {
+    let dot = name.rfind(".") ?? name.len()
+    if dot == 0 { return name.clone() }
+    let v: view str = name[0..dot]
+    v.clone()
+}
+
+/// The lower-case extension of `name`, without the dot ("" when none).
+pub fn ext(name: str) -> str {
+    let dot = name.rfind(".") ?? name.len()
+    if dot >= name.len() { return "" }
+    let v: view str = name[dot + 1..name.len()]
+    lower(v.clone())
+}
+
+pub fn is_video_name(name: str) -> bool {
+    let e = ext(name)
+    e == "mkv" || e == "mp4" || e == "m4v" || e == "avi" || e == "mov" || e == "wmv"
+        || e == "ts" || e == "m2ts" || e == "mts" || e == "webm" || e == "flv" || e == "mpg"
+        || e == "mpeg" || e == "vob" || e == "3gp" || e == "ogv" || e == "divx" || e == "rmvb"
+}
+
+/// Parses a decimal number like "1234.567" leniently (0.0 when it isn't one).
+pub fn to_f64(s: str) -> f64 {
+    std.num.parse_f64(s.trim()) ?? 0.0
+}
+
+pub fn to_u64(s: str) -> u64 {
+    std.num.parse_u64(s.trim()) ?? 0
+}
+
+test "text helpers" {
+    assert lower("Movie.MKV") == "movie.mkv"
+    assert stem("film.2020.mkv") == "film.2020"
+    assert ext("Film.MP4") == "mp4"
+    assert ext("noext") == ""
+    assert is_video_name("a.Mkv")
+    assert !is_video_name("a.srt")
+    assert to_f64(" 12.5 ") == 12.5
+    assert to_u64("x") == 0
+}

@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroFlow</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4C24 18 12 30 12 42a20 20 0 0 0 40 0C52 30 40 18 32 4z' fill='%23dc1f3a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* Direction artistique inspirée de blood-lang.org : sol noir, encre rouge,
+   monospace, marqueurs tamponnés, barres hachurées, filets fins. */
+:root{
+  --ground:#0a0a0a; --panel:#111111; --panel-2:#161616;
+  --red:#dc1f3a; --kick:#e8324c; --danger:#ff4057;
+  --ink:#f2f2f2; --ink-2:#8a8a8a; --ink-3:#686868; --rule:#262626; --line:#505050;
+  --mono:"IBM Plex Mono","Open Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --word:"Anton",Impact,"Arial Narrow Bold",sans-serif;
+  --s1:8px; --s2:16px; --s3:32px; --s4:64px;
+  --gutter:clamp(16px,4vw,48px); --rail:240px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;max-width:100%}
+body{
+  background:var(--ground); color:var(--ink); font:400 14px/1.65 var(--mono);
+  letter-spacing:.01em; -webkit-font-smoothing:antialiased; overflow-x:hidden;
+}
+/* grain / halftone très léger */
+body::before{content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.35;
+  background-image:radial-gradient(rgba(255,255,255,.05) 1px, transparent 1.2px); background-size:4px 4px}
+::selection{background:var(--red); color:#000}
+a{color:var(--red); text-decoration:none}
+a:hover{color:var(--danger)}
+.page{position:relative; z-index:1; max-width:calc(1200px + 2*var(--gutter)); margin:0 auto; padding:0 var(--gutter) var(--s4)}
+
+/* ---------- top bar ---------- */
+.topbar{display:flex; justify-content:flex-end; align-items:center; gap:14px; padding:18px 0; color:var(--ink-2); font-size:13px; flex-wrap:wrap}
+.topbar .sep{color:var(--rule)}
+.topbar .k{color:var(--ink-3)}
+.topbar .on{color:var(--ink)}
+.topbar .off{color:var(--ink-3); text-decoration:line-through; text-decoration-color:var(--line)}
+.topbar .warn{color:var(--danger)}
+
+/* ---------- hero ---------- */
+.hero{padding:var(--s3) 0 var(--s4)}
+.brand{display:flex; align-items:flex-end; gap:12px; color:var(--red)}
+.brand svg.drop{width:34px; height:46px; flex:none; margin-bottom:6px}
+.brand h1{margin:0; font:400 clamp(44px,7vw,64px)/.9 var(--word); letter-spacing:.01em; text-transform:uppercase; filter:url(#stamp)}
+.tagline{margin-top:var(--s3); font-size:15px; line-height:1.75; max-width:760px}
+.mark{display:inline-block; background:var(--red); color:#0a0a0a; font-weight:600; text-transform:uppercase;
+  padding:0 5px; margin:0 2px; line-height:1.35; filter:url(#stamp); letter-spacing:.03em}
+.mark.dim{background:#3a3a3a; color:var(--ink)}
+.alpha{margin-top:var(--s2); color:var(--ink-2)}
+.alpha b{color:var(--red); font-weight:400}
+
+/* ---------- sections: rail + content ---------- */
+.sect{display:grid; grid-template-columns:var(--rail) minmax(0,1fr); gap:clamp(32px,4vw,60px); padding:var(--s4) 0; border-top:1px solid var(--rule)}
+.rail h2{margin:0 0 12px; font:500 17px/1.3 var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--ink)}
+.rail p{margin:0; color:var(--ink-2); font-size:13.5px}
+.rail p code{color:var(--ink); word-break:break-all}
+.rail .big{margin-top:var(--s3)}
+
+/* ---------- numbers ---------- */
+.nums{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--s3); margin-bottom:var(--s3)}
+.num .k{font-size:12px; color:var(--ink-3); letter-spacing:.12em; text-transform:uppercase}
+.num .v{font-size:26px; font-weight:500; margin-top:2px; font-variant-numeric:tabular-nums}
+.num .v.red{color:var(--red)}
+.num .s{font-size:12px; color:var(--ink-2)}
+
+/* ---------- tabs with scribbled underline ---------- */
+.tabs{display:flex; gap:22px; flex-wrap:wrap; margin-bottom:var(--s2)}
+.tab{background:none; border:0; padding:0 0 8px; font:500 13px var(--mono); letter-spacing:.12em; text-transform:uppercase;
+  color:var(--ink-2); cursor:pointer; position:relative; border-bottom:1px solid var(--line)}
+.tab:hover{color:var(--ink)}
+.tab.on{color:var(--ink); border-bottom-color:transparent}
+.tab.on::after{content:""; position:absolute; left:-1px; right:-1px; bottom:-4px; height:7px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 7' preserveAspectRatio='none'%3E%3Cpath d='M1 3.2C12 1.8 25 4.6 38 2.6S55 3.9 59 2.4M3 5.2c10-.8 22 .6 34-.4' stroke='%23dc1f3a' stroke-width='2.1' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+.tab:disabled{color:#3d3d3d; cursor:not-allowed}
+.tab .n{color:var(--ink-3); font-weight:400; letter-spacing:0}
+
+/* ---------- toolbar / inputs ---------- */
+.tools{display:flex; flex-wrap:wrap; gap:var(--s2); align-items:center; margin-bottom:var(--s2)}
+.tools .grow{flex:1; min-width:180px}
+input[type=search], select{
+  font:inherit; color:var(--ink); background:transparent; border:0; border-bottom:1px solid var(--line);
+  padding:6px 2px; border-radius:0; outline:none; width:100%;
+}
+input[type=search]::placeholder{color:var(--ink-3)}
+input[type=search]:focus, select:focus{border-bottom-color:var(--red)}
+select{width:auto; cursor:pointer; appearance:none; padding-right:18px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23686868' fill='none'/%3E%3C/svg%3E") right 2px center/10px 6px no-repeat}
+select option{background:#111; color:var(--ink)}
+.link{background:none; border:0; padding:0; font:inherit; color:var(--red); cursor:pointer}
+.link:hover{color:var(--danger)}
+.link:disabled{color:var(--ink-3); cursor:not-allowed}
+.hint{color:var(--ink-2); font-size:13px}
+.hint .go{color:var(--red)}
+.hint b{color:var(--ink); font-weight:400}
+
+/* ---------- table ---------- */
+.tablewrap{max-height:64vh; overflow:auto; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule)}
+.tablewrap::-webkit-scrollbar{width:8px; height:8px}
+.tablewrap::-webkit-scrollbar-thumb{background:#2a2a2a}
+table{width:100%; border-collapse:collapse; font-size:13px}
+thead th{position:sticky; top:0; z-index:1; background:var(--ground); text-align:left; font-weight:400; color:var(--ink-2);
+  padding:10px 10px 8px; border-bottom:1px solid var(--rule); cursor:pointer; white-space:nowrap; user-select:none}
+thead th.sorted{color:var(--red)}
+tbody td{padding:9px 10px; border-bottom:1px solid #181818; vertical-align:middle}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#121212}
+tbody tr.sel{background:linear-gradient(90deg, rgba(220,31,58,.14), rgba(220,31,58,.03) 60%, transparent)}
+tbody tr.sel td:first-child{box-shadow:inset 2px 0 0 var(--red)}
+.box{display:inline-block; width:12px; height:12px; border:1px solid var(--line); vertical-align:middle; position:relative}
+tr.sel .box, .box.on{background:var(--red); border-color:var(--red)}
+tr.sel .box::after, .box.on::after{content:""; position:absolute; left:3px; top:0; width:3px; height:7px; border:solid #0a0a0a; border-width:0 2px 2px 0; transform:rotate(45deg)}
+td.name{max-width:420px}
+td.name .n{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+td.name .p{font-size:11.5px; color:var(--ink-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+td.r{text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums}
+td.dim{color:var(--ink-2)}
+.tag{display:inline-block; font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; padding:0 5px; line-height:1.45; white-space:nowrap}
+.tag.old{background:var(--red); color:#0a0a0a; filter:url(#stamp)}
+.tag.new{color:var(--ink); box-shadow:inset 0 0 0 1px var(--line)}
+.tag.unk{color:var(--ink-3); box-shadow:inset 0 0 0 1px var(--rule)}
+.save{color:var(--red)}
+/* hatched bar (benchmark style) */
+.hbar{position:relative; height:12px; min-width:90px;
+  background:repeating-linear-gradient(-55deg, #2c2c2c 0 1px, transparent 1px 4px)}
+.hbar > i{position:absolute; inset:0 auto 0 0; display:block;
+  background:repeating-linear-gradient(-55deg, var(--red) 0 2px, #b3162d 2px 4px); transition:width .6s ease}
+.hbar.done > i{background:repeating-linear-gradient(-55deg, #d9d9d9 0 2px, #9a9a9a 2px 4px)}
+.hbar.thin{height:6px; margin-top:4px}
+.empty{padding:48px 10px; color:var(--ink-2); text-align:center}
+
+/* ---------- convert form ---------- */
+.form{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--s3) clamp(24px,4vw,56px)}
+.field .k{font-size:12px; color:var(--ink-3); letter-spacing:.12em; text-transform:uppercase; margin-bottom:10px; display:flex; justify-content:space-between; gap:8px}
+.field .k b{color:var(--ink); font-weight:400; letter-spacing:.02em; text-transform:none}
+.field select{width:100%}
+input[type=range]{-webkit-appearance:none; appearance:none; width:100%; height:20px; background:transparent; cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:1px; background:var(--line)}
+input[type=range]::-moz-range-track{height:1px; background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:12px; height:12px; margin-top:-6px; background:var(--red); border:0}
+input[type=range]::-moz-range-thumb{width:12px; height:12px; background:var(--red); border:0; border-radius:0}
+.toggle{display:flex; gap:12px; align-items:flex-start; cursor:pointer}
+.toggle input{position:absolute; opacity:0; pointer-events:none}
+.toggle input:focus-visible + .box{outline:1px solid var(--red); outline-offset:2px}
+.actions{grid-column:1/-1; display:flex; align-items:center; gap:var(--s3); flex-wrap:wrap; padding-top:var(--s2); border-top:1px dashed var(--rule)}
+.cta{font:600 15px var(--mono); text-transform:uppercase; letter-spacing:.05em; border:0; cursor:pointer;
+  background:var(--red); color:#0a0a0a; padding:8px 16px; filter:url(#stamp); transition:transform .08s}
+.cta:hover{background:var(--danger)}
+.cta:active{transform:translateY(1px)}
+.cta:disabled{background:#2a2a2a; color:var(--ink-3); cursor:not-allowed; filter:none}
+
+/* ---------- queue (log lines) ---------- */
+.queue{display:flex; flex-direction:column}
+.job{display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:4px 16px; padding:14px 0; border-bottom:1px solid #181818}
+.job .id{color:var(--ink-3)}
+.job .title{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.job .meta{grid-column:2/4; display:flex; gap:18px; flex-wrap:wrap; font-size:12.5px; color:var(--ink-2)}
+.job .meta .hi{color:var(--ink)}
+.job .msg{grid-column:2/4; font-size:12.5px; color:var(--ink-3); word-break:break-word}
+.job .bar{grid-column:2/4}
+.job .st{font-size:12px; letter-spacing:.1em; text-transform:uppercase; text-align:right; white-space:nowrap}
+.st-running{color:var(--red)}
+.st-running::before{content:"▸ "}
+.st-queued{color:var(--ink-2)}
+.st-done{color:var(--ink)}
+.st-skipped{color:var(--ink-2)}
+.st-failed{color:#0a0a0a; background:var(--red); padding:0 5px; filter:url(#stamp)}
+.st-cancelled{color:var(--ink-3); text-decoration:line-through}
+.job.failed .msg{color:var(--danger)}
+.job .acts{grid-column:2/4; display:flex; gap:16px; font-size:12.5px}
+.blink{animation:blink 1.1s steps(2,start) infinite}
+@keyframes blink{to{visibility:hidden}}
+
+footer{margin-top:var(--s3); padding-top:var(--s3); border-top:1px solid var(--rule); display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; color:var(--ink-3); font-size:12px}
+.toast{position:fixed; left:50%; bottom:24px; transform:translate(-50%,16px); opacity:0; transition:.25s; z-index:20;
+  background:var(--ink); color:#0a0a0a; padding:8px 14px; font-weight:500; pointer-events:none; max-width:calc(100vw - 32px)}
+.toast.show{opacity:1; transform:translate(-50%,0)}
+.toast::before{content:"▸ "; color:var(--red)}
+@media (prefers-reduced-motion: reduce){ .blink{animation:none} .hbar > i{transition:none} }
+
+@media (max-width:980px){
+  .sect{grid-template-columns:minmax(0,1fr); gap:var(--s2); padding:var(--s3) 0}
+  .rail .big{margin-top:var(--s2)}
+  .nums{grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--s2)}
+  .form{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:640px){
+  .hide-sm{display:none}
+  td.name{max-width:170px}
+  .num .v{font-size:21px}
+  .topbar{justify-content:flex-start; gap:10px}
+}
+</style>
+</head>
+<body>
+<!-- rough "stamped ink" edges, like the Blood wordmark and markers -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="stamp" x="-5%" y="-20%" width="110%" height="140%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+
+<div class="page">
+  <nav class="topbar" id="topbar">
+    <span class="k">encodeurs</span> <span id="enc-count">[…]</span>
+    <span class="sep">|</span> <span id="gpus" class="k">détection…</span>
+    <span class="sep">|</span> <a href="/aero" title="Interface Frutiger Aero">thème aero ↗</a>
+  </nav>
+
+  <header class="hero">
+    <div class="brand">
+      <svg class="drop" viewBox="0 0 34 46" aria-hidden="true"><path d="M17 1C12 11 2 21 2 30.5A15 15 0 0 0 32 30.5C32 21 22 11 17 1z" fill="currentColor" filter="url(#stamp)"/></svg>
+      <h1>AeroFlow</h1>
+    </div>
+    <div class="tagline">
+      une vidéothèque <span class="mark">ridiculement légère</span>.<br>
+      réencode en <span class="mark">H.265</span>, <span class="mark">AV1</span> et <span class="mark dim">AV2</span> avec ffmpeg.<br>
+      sur le <span class="mark">GPU</span> quand il y en a un. sans toucher à la qualité.
+    </div>
+    <div class="alpha"><b>écrit en blood.</b> pré-alpha. gardez une copie de ce qui compte.</div>
+  </header>
+
+  <!-- ===================== LIBRARY ===================== -->
+  <section class="sect">
+    <div class="rail">
+      <h2>Bibliothèque</h2>
+      <p>chaque vidéo de <code id="mediadir">/media</code>, analysée par ffprobe. triée par taille.</p>
+      <p class="big hint" id="scanline" hidden><span class="blink">▸</span> <span id="scanmsg">analyse…</span><br><span class="hbar thin" style="display:block"><i id="scanbar" style="width:0%"></i></span></p>
+      <p class="big"><button class="link" id="rescan">relancer l'analyse ↻</button></p>
+    </div>
+    <div>
+      <div class="nums">
+        <div class="num"><div class="k">total</div><div class="v" id="s-total">—</div><div class="s" id="s-count">0 vidéo</div></div>
+        <div class="num"><div class="k">à optimiser</div><div class="v" id="s-old">—</div><div class="s" id="s-oldcount">—</div></div>
+        <div class="num"><div class="k">gain estimé</div><div class="v red" id="s-est">—</div><div class="s" id="s-estcodec">vers h.265</div></div>
+        <div class="num"><div class="k">déjà libéré</div><div class="v" id="s-saved">0 o</div><div class="s" id="s-done">0 conversion</div></div>
+      </div>
+
+      <div class="tabs" id="ftabs">
+        <button class="tab on" data-f="todo">à optimiser <span class="n" data-c="todo"></span></button>
+        <button class="tab" data-f="all">tout <span class="n" data-c="all"></span></button>
+        <button class="tab" data-f="h264">h.264 <span class="n" data-c="h264"></span></button>
+        <button class="tab" data-f="hevc">h.265 <span class="n" data-c="hevc"></span></button>
+        <button class="tab" data-f="av1">av1 <span class="n" data-c="av1"></span></button>
+        <button class="tab" data-f="other">autres <span class="n" data-c="other"></span></button>
+      </div>
+      <div class="tools">
+        <div class="grow"><input type="search" id="q" placeholder="rechercher un film, une série…" aria-label="Rechercher"></div>
+        <select id="fsize" aria-label="Taille minimale">
+          <option value="0">toutes tailles</option>
+          <option value="500">&gt; 500 Mo</option>
+          <option value="1000">&gt; 1 Go</option>
+          <option value="4000">&gt; 4 Go</option>
+          <option value="10000">&gt; 10 Go</option>
+        </select>
+        <button class="link" id="selall">tout sélectionner</button>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr>
+            <th style="width:30px"></th>
+            <th data-sort="name">fichier</th>
+            <th data-sort="codec">codec</th>
+            <th data-sort="height" class="hide-sm">déf.</th>
+            <th data-sort="duration_s" class="hide-sm">durée</th>
+            <th data-sort="bitrate" class="hide-sm" style="text-align:right">débit</th>
+            <th data-sort="size" style="text-align:right">taille</th>
+            <th class="hide-sm" style="width:120px"></th>
+            <th data-sort="est" style="text-align:right">gain</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty" id="empty" hidden><span id="emptymsg">aucune vidéo.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== CONVERT ===================== -->
+  <section class="sect">
+    <div class="rail">
+      <h2>Conversion</h2>
+      <p>seule la vidéo est réencodée. l'audio, les sous-titres et les pièces jointes sont copiés tels quels.</p>
+      <p class="big hint">un résultat plus lourd que l'original est <b>jeté</b>. l'original reste.</p>
+    </div>
+    <div class="form">
+      <div class="field" style="grid-column:1/-1">
+        <div class="k">codec cible <b id="codechint"></b></div>
+        <div class="tabs" id="codectabs" style="margin:0">
+          <button class="tab on" data-c="hevc">h.265</button>
+          <button class="tab" data-c="av1">av1</button>
+          <button class="tab" data-c="av2">av2</button>
+        </div>
+      </div>
+      <div class="field">
+        <div class="k"><label for="encoder">encodeur</label></div>
+        <select id="encoder"></select>
+      </div>
+      <div class="field">
+        <div class="k">vitesse</div>
+        <div class="tabs" id="presettabs" style="margin:0">
+          <button class="tab" data-p="fast">rapide</button>
+          <button class="tab on" data-p="balanced">équilibré</button>
+          <button class="tab" data-p="quality">qualité max</button>
+        </div>
+      </div>
+      <div class="field">
+        <div class="k"><label for="quality">qualité</label> <b id="qval"></b></div>
+        <input type="range" id="quality" min="14" max="45" value="23">
+        <div class="hint">plus bas = plus fidèle, plus lourd.</div>
+      </div>
+      <div class="field">
+        <div class="k">original</div>
+        <label class="toggle"><input type="checkbox" id="replace"><span class="box"></span>
+          <span>remplacer l'original<br><span class="hint">sinon : copie <b>.x265.mkv</b> / <b>.av1.mkv</b> à côté.</span></span></label>
+      </div>
+      <div class="actions">
+        <button class="cta" id="go" disabled>convertir</button>
+        <span class="hint" id="selinfo">sélectionnez des vidéos dans la bibliothèque. <span class="go">▸</span> puis convertissez.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== QUEUE ===================== -->
+  <section class="sect">
+    <div class="rail">
+      <h2>File</h2>
+      <p>une tâche à la fois, pour ne pas saturer le GPU. reprise automatique après un redémarrage.</p>
+      <p class="big"><span class="hint" id="s-queue">0 en attente</span><br><button class="link" id="clear">vider les terminées</button></p>
+    </div>
+    <div class="queue" id="jobs"><div class="empty">rien en cours. <span class="go" style="color:var(--red)">▸</span> la file est vide.</div></div>
+  </section>
+
+  <footer>
+    <span id="foot">aeroflow · serveur écrit en blood</span>
+    <span id="dbline">base sqlite (bsqlite)</span>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const state = { videos: [], jobs: [], info: null, selected: new Set(), codec: "hevc", preset: "balanced", filter: "todo",
+  sort: { key: "size", dir: -1 }, scanning: false, libStamp: "" };
+const QDEF = { hevc: 23, av1: 30, av2: 30 };
+const CODEC = { hevc: "h.265", av1: "av1", av2: "av2" };
+
+function fmtSize(b){ if(!b) return "0 o"; const u=["o","Ko","Mo","Go","To"]; let i=0, n=b; while(n>=1024&&i<u.length-1){n/=1024;i++} return (n>=100||i===0?n.toFixed(0):n.toFixed(1)).replace(".",",")+" "+u[i]; }
+function fmtDur(s){ if(!s) return "—"; s=Math.round(s); if(s<60) return `${s}s`; const h=Math.floor(s/3600), m=Math.floor(s%3600/60); return h? `${h}h${String(m).padStart(2,"0")}` : `${m}min`; }
+function fmtRate(b){ return b? (b/1e6).toFixed(1).replace(".",",")+" Mb/s" : "—"; }
+function fmtEta(s){ if(!isFinite(s)||s<=0) return ""; s=Math.round(s); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return h? `${h}h${String(m).padStart(2,"0")}` : m? `${m}min${String(x).padStart(2,"0")}` : `${x}s`; }
+function resLabel(v){ const h=v.height; if(!h) return "—"; return h>=2000?"4k":h>=1400?"1440p":h>=1000?"1080p":h>=700?"720p":h>=560?"576p":h+"p"; }
+function fam(c){ c=(c||"").toLowerCase(); if(c==="hevc"||c==="h265") return "hevc"; if(c==="av1") return "av1"; if(c==="h264") return "h264"; if(!c||c==="?") return "unknown"; return "other"; }
+function codecName(c){ const f=fam(c); return f==="hevc"?"h.265":f==="av1"?"av1":f==="h264"?"h.264":f==="unknown"?"?":(c||"?"); }
+function tag(c){ const f=fam(c); const cls = (f==="hevc"||f==="av1")?"new":f==="unknown"?"unk":"old"; return `<span class="tag ${cls}">${esc(codecName(c))}</span>`; }
+function isTodo(v){ const f=fam(v.codec); return f==="h264"||f==="other"; }
+function estRatio(src, t){ const f=fam(src);
+  if (f==="av1") return t==="av2"?0.25:0;
+  if (f==="hevc") return t==="av1"?0.2:t==="av2"?0.35:0;
+  if (f==="unknown") return 0;
+  return t==="hevc"?0.45:t==="av1"?0.55:0.62; }
+const est = (v) => Math.round(v.size*estRatio(v.codec, state.codec));
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),3200); }
+async function api(path, opts){
+  const r = await fetch(path, Object.assign({headers:{"Content-Type":"application/json"}}, opts||{}));
+  const txt = await r.text(); let j=null; try{ j=JSON.parse(txt) }catch(e){}
+  if(!r.ok) throw new Error((j&&(j.message||j.detail||j.title))||txt||r.statusText);
+  return j;
+}
+function setTabs(id, attr, val){ document.querySelectorAll(`#${id} .tab`).forEach(b=>b.classList.toggle("on", b.dataset[attr]===val)); }
+
+/* ---------- info ---------- */
+function renderInfo(){
+  const i=state.info; if(!i) return;
+  const ok = i.encoders.filter(e=>e.available);
+  $("enc-count").textContent = i.encoders_ready? `[${ok.length}]` : "[…]";
+  const any = (k)=> ok.some(e=>e.kind===k);
+  const g = (name,k)=> `<span class="${any(k)?"on":"off"}">${name}</span>`;
+  $("gpus").innerHTML = i.encoders_ready
+    ? `${g("nvidia","nvidia")} ${g("qsv","intel")} ${g("vaapi","vaapi")} ${g("cpu","cpu")}` + (i.db_error? ` <span class="sep">|</span> <span class="warn" title="${esc(i.db_error)}">base sqlite ✕</span>` : "")
+    : `<span class="blink">▸</span> test des encodeurs…`;
+  $("mediadir").textContent = i.media_dir;
+  $("foot").textContent = `aeroflow ${i.version} · serveur écrit en blood · ${(i.ffmpeg_version||"").toLowerCase()}`;
+  $("dbline").textContent = i.db_error ? "base sqlite : erreur" : `${i.database} · bsqlite`;
+  document.querySelectorAll("#codectabs .tab").forEach(b=>{
+    const has = !i.encoders_ready || i.encoders.some(e=>e.codec===b.dataset.c && e.available);
+    b.disabled = !has;
+    b.title = has? "" : (b.dataset.c==="av2"? "aucun encodeur av2 dans ce ffmpeg" : "aucun encodeur disponible");
+  });
+  if (i.encoders_ready && !i.encoders.some(e=>e.codec===state.codec && e.available)) {
+    const first=["hevc","av1","av2"].find(c=>i.encoders.some(e=>e.codec===c && e.available)); if(first) setCodec(first);
+  }
+  renderEncoders();
+}
+function renderEncoders(){
+  const i=state.info, sel=$("encoder"), prev=sel.value;
+  const list = i? i.encoders.filter(e=>e.codec===state.codec && e.available) : [];
+  sel.innerHTML = `<option value="auto">auto${list[0]?` — ${esc(list[0].label.toLowerCase())}`:""}</option>` + list.map(e=>`<option value="${esc(e.name)}">${esc(e.label.toLowerCase())}</option>`).join("");
+  if ([...sel.options].some(o=>o.value===prev)) sel.value=prev;
+  $("codechint").textContent = { hevc:"lu partout. ~45 % plus léger que le h.264.", av1:"~20 % de mieux que le h.265. lecteur récent requis.", av2:"expérimental. très lent. presque aucun lecteur." }[state.codec];
+  updateSel();
+}
+function setCodec(c){ state.codec=c; setTabs("codectabs","c",c); $("quality").value=QDEF[c]; renderQ(); renderEncoders(); renderLib(); }
+function renderQ(){
+  const q=+$("quality").value, d=QDEF[state.codec];
+  $("qval").textContent = `${q} · ${q<=d-4?"très haute": q<=d-1?"haute": q<=d+2?"identique à l'œil": q<=d+6?"bonne":"économique"}`;
+}
+
+/* ---------- library ---------- */
+function matches(x, f){ const c=fam(x.codec);
+  if (f==="todo") return isTodo(x); if (f==="all") return true; if (f==="other") return c==="other"||c==="unknown"; return c===f; }
+function filtered(){
+  const q=$("q").value.trim().toLowerCase(), min=+$("fsize").value*1e6;
+  const v = state.videos.filter(x=> (!q || x.rel.toLowerCase().includes(q)) && x.size>=min && matches(x, state.filter));
+  const {key,dir}=state.sort, val=(x)=> key==="est"?est(x):key==="name"?x.rel.toLowerCase():key==="codec"?codecName(x.codec):x[key];
+  return v.sort((a,b)=>{ const A=val(a), B=val(b); return (A<B?-1:A>B?1:0)*dir; });
+}
+function renderLib(){
+  const all=state.videos, list=filtered(), max=Math.max(1,...list.map(v=>v.size));
+  $("rows").innerHTML = list.slice(0,3000).map(v=>{
+    const e=est(v), sel=state.selected.has(v.path);
+    return `<tr class="${sel?"sel":""}" data-p="${esc(v.path)}">
+      <td><span class="box"></span></td>
+      <td class="name"><div class="n" title="${esc(v.name)}">${esc(v.name)}</div><div class="p" title="${esc(v.rel)}">${esc(v.rel)}</div></td>
+      <td>${tag(v.codec)}</td>
+      <td class="hide-sm dim">${resLabel(v)}</td>
+      <td class="hide-sm dim">${fmtDur(v.duration_s)}</td>
+      <td class="hide-sm r dim">${fmtRate(v.bitrate)}</td>
+      <td class="r">${fmtSize(v.size)}</td>
+      <td class="hide-sm"><div class="hbar"><i style="width:${(v.size/max*100).toFixed(1)}%"></i></div></td>
+      <td class="r">${e? `<span class="save">−${fmtSize(e)}</span>` : `<span style="color:var(--ink-3)">—</span>`}</td></tr>`;
+  }).join("");
+  $("empty").hidden = list.length>0;
+  $("emptymsg").textContent = state.scanning? "▸ analyse en cours…" : all.length? "aucune vidéo pour ce filtre." : "aucune vidéo dans le dossier monté.";
+  document.querySelectorAll("thead th[data-sort]").forEach(th=>{
+    th.classList.toggle("sorted", th.dataset.sort===state.sort.key);
+    th.textContent = th.textContent.replace(/ [↓↑]$/,"") + (th.dataset.sort===state.sort.key? (state.sort.dir<0?" ↓":" ↑"):"");
+  });
+  document.querySelectorAll("#ftabs .n").forEach(n=>{ n.textContent = all.filter(x=>matches(x,n.dataset.c)).length; });
+  const total=all.reduce((a,v)=>a+v.size,0), todo=all.filter(isTodo);
+  $("s-total").textContent = fmtSize(total);
+  $("s-count").textContent = `${all.length} vidéo${all.length>1?"s":""}`;
+  $("s-old").textContent = fmtSize(todo.reduce((a,v)=>a+v.size,0));
+  $("s-oldcount").textContent = `${todo.length} en h.264 / anciens codecs`;
+  $("s-est").textContent = "−"+fmtSize(all.reduce((a,v)=>a+est(v),0));
+  $("s-estcodec").textContent = `si tout passe en ${CODEC[state.codec]}`;
+  const allSel = list.length>0 && list.every(v=>state.selected.has(v.path));
+  $("selall").textContent = allSel? "tout désélectionner" : "tout sélectionner";
+  updateSel();
+}
+function updateSel(){
+  const vids=state.videos.filter(v=>state.selected.has(v.path));
+  const size=vids.reduce((a,v)=>a+v.size,0), gain=vids.reduce((a,v)=>a+est(v),0);
+  const ready = state.info && state.info.encoders_ready && state.info.encoders.some(e=>e.codec===state.codec&&e.available);
+  $("go").disabled = !vids.length || !ready;
+  $("go").textContent = vids.length? `convertir ${vids.length} → ${CODEC[state.codec]}` : "convertir";
+  $("selinfo").innerHTML = vids.length
+    ? `<b>${vids.length}</b> vidéo${vids.length>1?"s":""} · <b>${fmtSize(size)}</b> · gain estimé <span class="save">−${fmtSize(gain)}</span>`
+    : `sélectionnez des vidéos dans la bibliothèque. <span class="go">▸</span> puis convertissez.`;
+}
+
+/* ---------- queue ---------- */
+const ST = {queued:"en attente", running:"en cours", done:"terminé", skipped:"ignoré", failed:"échec", cancelled:"annulé"};
+function renderJobs(view){
+  state.jobs=view.jobs; const s=view.stats;
+  $("s-saved").textContent = fmtSize(s.saved_bytes);
+  $("s-done").textContent = `${s.done} conversion${s.done>1?"s":""}`;
+  $("s-queue").innerHTML = s.running? `<span style="color:var(--red)">▸ 1 en cours</span> · ${s.queued} en attente` : `${s.queued} en attente`;
+  const order={running:0, queued:1, failed:2, done:3, skipped:3, cancelled:4};
+  const jobs=[...view.jobs].sort((a,b)=>(order[a.status]-order[b.status]) || (a.status==="queued"? a.id-b.id : b.id-a.id));
+  if(!jobs.length){ $("jobs").innerHTML = `<div class="empty">rien en cours. <span style="color:var(--red)">▸</span> la file est vide.</div>`; return; }
+  $("jobs").innerHTML = jobs.map(j=>{
+    const pct=Math.max(0,Math.min(100,j.progress||0));
+    const eta = j.status==="running" && pct>1 ? fmtEta(j.elapsed_s*(100-pct)/pct) : "";
+    const gain = j.out_size && j.in_size ? Math.round((1-j.out_size/j.in_size)*100) : 0;
+    const enc = (state.info?.encoders.find(e=>e.name===j.encoder)?.label || j.encoder || "").toLowerCase();
+    const act = j.status==="running"||j.status==="queued" ? `<button class="link" data-cancel="${j.id}">annuler</button>`
+              : (j.status==="failed"||j.status==="cancelled") ? `<button class="link" data-retry="${j.id}">réessayer ↻</button>` : "";
+    const bar = j.status==="running"||j.status==="queued" ? `<div class="bar"><div class="hbar thin"><i style="width:${pct.toFixed(1)}%"></i></div></div>`
+              : j.status==="done" ? `<div class="bar"><div class="hbar thin done"><i style="width:${Math.max(2,100-gain)}%"></i></div></div>` : "";
+    return `<div class="job ${j.status}">
+      <span class="id">#${j.id}</span>
+      <span class="title" title="${esc(j.path)}">${esc(j.name)}</span>
+      <span class="st st-${j.status}">${ST[j.status]||j.status}</span>
+      ${bar}
+      <div class="meta">
+        <span>${CODEC[j.codec]||j.codec} · q${j.quality}</span>
+        ${j.status==="running"? `<span class="hi">${pct.toFixed(1).replace(".",",")} %</span>${j.speed?`<span>${esc(j.speed)}</span>`:""}${eta?`<span>reste ~${eta}</span>`:""}`:""}
+        <span>${fmtSize(j.in_size)}${j.out_size? ` → <span class="hi">${fmtSize(j.out_size)}</span>`:""}</span>
+        ${j.status==="done"? `<span class="save">−${gain} %</span>`:""}
+        ${j.elapsed_s && j.status!=="running"? `<span>${fmtEta(j.elapsed_s)}</span>`:""}
+      </div>
+      <div class="msg">${esc(j.status==="running"? enc : (j.message||"").toLowerCase())}</div>
+      ${act? `<div class="acts">${act}</div>`:""}
+    </div>`;
+  }).join("");
+}
+
+/* ---------- polling ---------- */
+let lastDone=-1;
+async function pollInfo(){ try{ state.info=await api("/api/info"); renderInfo(); }catch(e){} setTimeout(pollInfo, state.info&&state.info.encoders_ready?30000:1500); }
+async function pollLib(){
+  try{
+    const l=await api("/api/library"); state.scanning=l.scanning; $("scanline").hidden=!l.scanning;
+    if(l.scanning){ $("scanmsg").textContent=(l.scan_message||"analyse…").toLowerCase(); $("scanbar").style.width=(l.scan_total? l.scan_done/l.scan_total*100:3)+"%"; }
+    const stamp=l.videos.length+":"+l.videos.reduce((a,v)=>a+v.size,0)+":"+l.scanning;
+    if(stamp!==state.libStamp){ state.libStamp=stamp; state.videos=l.videos;
+      const paths=new Set(l.videos.map(v=>v.path)); for(const p of [...state.selected]) if(!paths.has(p)) state.selected.delete(p);
+      renderLib(); }
+  }catch(e){}
+  setTimeout(pollLib, state.scanning?1000:10000);
+}
+async function pollJobs(){ try{ const v=await api("/api/jobs"); renderJobs(v); if(lastDone>=0&&v.stats.done!==lastDone) state.libStamp=""; lastDone=v.stats.done; }catch(e){} setTimeout(pollJobs,1500); }
+async function pollJobsNow(){ try{ renderJobs(await api("/api/jobs")); }catch(e){} }
+
+/* ---------- events ---------- */
+$("rows").addEventListener("click",(ev)=>{ const tr=ev.target.closest("tr"); if(!tr) return; const p=tr.dataset.p;
+  if(state.selected.has(p)) state.selected.delete(p); else state.selected.add(p); tr.classList.toggle("sel",state.selected.has(p));
+  const list=filtered(); $("selall").textContent = list.length&&list.every(v=>state.selected.has(v.path))? "tout désélectionner":"tout sélectionner"; updateSel(); });
+$("selall").addEventListener("click",()=>{ const list=filtered(); const all=list.length&&list.every(v=>state.selected.has(v.path));
+  for(const v of list){ if(all) state.selected.delete(v.path); else state.selected.add(v.path); } renderLib(); });
+document.querySelectorAll("thead th[data-sort]").forEach(th=>th.addEventListener("click",()=>{ const k=th.dataset.sort;
+  state.sort={ key:k, dir: state.sort.key===k? -state.sort.dir : (k==="name"||k==="codec"?1:-1) }; renderLib(); }));
+$("ftabs").addEventListener("click",(ev)=>{ const b=ev.target.closest(".tab"); if(!b) return; state.filter=b.dataset.f; setTabs("ftabs","f",state.filter); renderLib(); });
+["q","fsize"].forEach(id=>$(id).addEventListener("input",renderLib));
+$("codectabs").addEventListener("click",(ev)=>{ const b=ev.target.closest(".tab"); if(b&&!b.disabled) setCodec(b.dataset.c); });
+$("presettabs").addEventListener("click",(ev)=>{ const b=ev.target.closest(".tab"); if(!b) return; state.preset=b.dataset.p; setTabs("presettabs","p",state.preset); });
+$("quality").addEventListener("input",renderQ);
+$("rescan").addEventListener("click",async()=>{ try{ await api("/api/scan",{method:"POST"}); state.scanning=true; toast("analyse lancée"); pollLib(); }catch(e){ toast(e.message) } });
+$("go").addEventListener("click",async()=>{
+  const paths=[...state.selected];
+  if($("replace").checked && !confirm(`remplacer les originaux de ${paths.length} vidéo(s) quand le résultat est plus léger ?`)) return;
+  try{ const r=await api("/api/jobs",{method:"POST",body:JSON.stringify({paths,codec:state.codec,encoder:$("encoder").value,quality:+$("quality").value,preset:state.preset,replace:$("replace").checked})});
+    toast(r.message.toLowerCase()); state.selected.clear(); renderLib(); pollJobsNow(); }catch(e){ toast("erreur : "+e.message) }
+});
+$("jobs").addEventListener("click",async(ev)=>{ const c=ev.target.closest("[data-cancel]"), r=ev.target.closest("[data-retry]");
+  try{ if(c) await api(`/api/jobs/${c.dataset.cancel}/cancel`,{method:"POST"}); if(r) await api(`/api/jobs/${r.dataset.retry}/retry`,{method:"POST"}); pollJobsNow(); }catch(e){ toast(e.message) } });
+$("clear").addEventListener("click",async()=>{ try{ const r=await api("/api/jobs/clear",{method:"POST"}); toast(r.message.toLowerCase()); pollJobsNow(); }catch(e){ toast(e.message) } });
+
+renderQ(); pollInfo(); pollLib(); pollJobs();
+</script>
+</body>
+</html>

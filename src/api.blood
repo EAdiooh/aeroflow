@@ -1,0 +1,153 @@
+namespace aeroflow
+
+fn stats_of(jobs: Vec<Job>) -> Stats {
+    let s = Stats { total_jobs: jobs.len(), done: 0, queued: 0, running: 0, failed: 0, saved_bytes: 0 }
+    for j in jobs {
+        if j.status == "done" {
+            s.done = s.done + 1
+            if j.in_size > j.out_size { s.saved_bytes = s.saved_bytes + (j.in_size - j.out_size) }
+        } else if j.status == "queued" { s.queued = s.queued + 1 }
+        else if j.status == "running" { s.running = s.running + 1 }
+        else if j.status == "failed" { s.failed = s.failed + 1 }
+    }
+    s
+}
+
+/// Answers `body` as UTF-8 text with content type `ct`.
+fn with_type(status: u16, body: str, ct: str) -> http.Response {
+    http.Response.text(status, body.clone()).with_content_type(ct)
+}
+
+/// The HTTP API and the web page. Long work never runs here: handlers only
+/// read or flag shared state, and the scanner / worker threads act on it.
+layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, home: str, aero: str, blood: str): http.App {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/", 0)?
+        b.add(.Get, "/api/info", 1)?
+        b.add(.Get, "/api/library", 2)?
+        b.add(.Post, "/api/scan", 3)?
+        b.add(.Get, "/api/jobs", 4)?
+        b.add(.Post, "/api/jobs", 5)?
+        b.add(.Post, "/api/jobs/{id}/cancel", 6)?
+        b.add(.Post, "/api/jobs/{id}/retry", 7)?
+        b.add(.Post, "/api/jobs/clear", 8)?
+        b.add(.Get, "/healthz", 9)?
+        b.add(.Get, "/aero", 10)?
+        b.add(.Get, "/blood", 11)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if http.unmatched_response(req) is .Some(answer) { return answer }
+        match req.route_id {
+            0 | 10 | 11 => {
+                let page = if req.route_id == 10 { aero } else if req.route_id == 11 { blood } else { home }
+                with_type(200, page, "text/html; charset=utf-8").with_header("Cache-Control", "no-store")
+            }
+            1 => {
+                let v = std.sync.Shared.with_mutex(st, { s => InfoView {
+                    version: "0.1.0",
+                    media_dir: s.media_dir.clone(),
+                    ffmpeg_version: s.ffmpeg_version.clone(),
+                    encoders_ready: s.encoders_ready,
+                    gpu_nvidia: s.gpu_nvidia,
+                    gpu_dri: s.gpu_dri,
+                    database: db_path(s.data_dir),
+                    db_error: s.db_error.clone(),
+                    encoders: s.encoders.clone(),
+                } })
+                http.Response.json(200, v)
+            }
+            2 => {
+                let v = std.sync.Shared.with_mutex(st, { s => LibraryView {
+                    media_dir: s.media_dir.clone(),
+                    scanning: s.scanning || s.scan_requested,
+                    scan_done: s.scan_done,
+                    scan_total: s.scan_total,
+                    scan_message: s.scan_message.clone(),
+                    videos: s.videos.clone(),
+                } })
+                http.Response.json(200, v)
+            }
+            3 => {
+                std.sync.Shared.with_mutex(st, { mut s => s.scan_requested = true })
+                http.Response.json(202, ack(true, "Analyse lancée", 0))
+            }
+            4 => {
+                let jobs = std.sync.Shared.with_mutex(st, { s => s.jobs.clone() })
+                let stats = stats_of(jobs)
+                http.Response.json(200, JobsView { jobs, stats })
+            }
+            5 => {
+                let body = try { req.json<NewJobs>()? } catch { http.Answered { answer } => return answer }
+                if !(body.codec == "hevc" || body.codec == "av1" || body.codec == "av2") {
+                    return http.Response.json(400, ack(false, "Codec inconnu : ${body.codec}", 0))
+                }
+                let q = std.num.clamp(body.quality, 1, 63)
+                let added = std.sync.Shared.with_mutex(st, { mut s =>
+                    let count: u64 = 0
+                    for p in body.paths {
+                        let busy = s.jobs.find({ j => j.path == p && (j.status == "queued" || j.status == "running") })
+                        if busy.is_some() { continue }
+                        let v = s.videos.find({ v => v.path == p })
+                        let .Some(video) = v else { continue }
+                        let id = s.next_id
+                        s.next_id = id + 1
+                        s.jobs.push(Job {
+                            id, path: video.path.clone(), name: video.name.clone(),
+                            codec: body.codec.clone(), encoder: body.encoder.clone(),
+                            quality: q, preset: body.preset.clone(), replace: body.replace,
+                            status: "queued", progress: 0.0, speed: "", in_size: video.size,
+                            out_size: 0, duration_s: video.duration_s, message: "En attente",
+                            output: "", elapsed_s: 0, cancel: false,
+                        })
+                        count = count + 1
+                    }
+                    s.jobs_dirty = true
+                    count
+                })
+                http.Response.json(201, ack(true, "$added fichier(s) ajouté(s) à la file", added))
+            }
+            6 | 7 => {
+                let id = std.num.parse_u64(req.param(0) ?? "") ?? 0
+                let retry = req.route_id == 7
+                let hit = std.sync.Shared.with_mutex(st, { mut s =>
+                    let found = false
+                    for j in mut s.jobs {
+                        if j.id == id {
+                            found = true
+                            if retry {
+                                if j.status != "running" && j.status != "queued" {
+                                    j.status = "queued"
+                                    j.progress = 0.0
+                                    j.cancel = false
+                                    j.message = "En attente"
+                                }
+                            } else if j.status == "queued" {
+                                j.status = "cancelled"
+                                j.message = "Annulé"
+                            } else if j.status == "running" {
+                                j.cancel = true
+                                j.message = "Annulation…"
+                            }
+                        }
+                    }
+                    s.jobs_dirty = true
+                    found
+                })
+                if hit { http.Response.json(200, ack(true, "ok", 1)) }
+                else { http.Response.json(404, ack(false, "Tâche introuvable", 0)) }
+            }
+            8 => {
+                let removed = std.sync.Shared.with_mutex(st, { mut s =>
+                    let before = s.jobs.len()
+                    s.jobs.retain({ j => j.status == "queued" || j.status == "running" })
+                    s.jobs_dirty = true
+                    before - s.jobs.len()
+                })
+                http.Response.json(200, ack(true, "$removed tâche(s) retirée(s)", removed))
+            }
+            9 => http.Response.text(200, "ok\n"),
+            _ => http.Response.text(404, "not found\n"),
+        }
+    }
+}

@@ -1,0 +1,236 @@
+namespace aeroflow
+
+// Persistence in a SQLite 3 file (`DATA_DIR/aeroflow.db`) through bsqlite, the
+// pure-Blood SQLite engine. Each save rewrites a table inside one transaction,
+// so a crash leaves either the old or the new content, never half a file.
+
+pub fn db_path(data_dir: str) -> str { std.path.join(data_dir, "aeroflow.db") }
+
+const SCHEMA: str = r#"
+CREATE TABLE IF NOT EXISTS jobs (
+    id INTEGER PRIMARY KEY,
+    path TEXT NOT NULL, name TEXT NOT NULL, codec TEXT NOT NULL, encoder TEXT NOT NULL,
+    quality INTEGER NOT NULL, preset TEXT NOT NULL, replace_original INTEGER NOT NULL,
+    status TEXT NOT NULL, progress REAL NOT NULL, speed TEXT NOT NULL,
+    in_size INTEGER NOT NULL, out_size INTEGER NOT NULL, duration_s REAL NOT NULL,
+    message TEXT NOT NULL, output TEXT NOT NULL, elapsed_s INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS videos (
+    path TEXT PRIMARY KEY,
+    rel TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, mtime INTEGER NOT NULL,
+    codec TEXT NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL,
+    duration_s REAL NOT NULL, bitrate INTEGER NOT NULL
+);
+"#
+
+fn t(s: str) -> bsqlite.OwnedVal { .Text(std.bytes.of_str(s)) }
+fn n(x: u64) -> bsqlite.OwnedVal { .Int(std.num.min(x, 9_223_372_036_854_775_807).to_i64()) }
+fn r(x: f64) -> bsqlite.OwnedVal { .Real(x) }
+
+fn cell_text(rs: bsqlite.RowSet, row: u64, col: u64) -> str {
+    match rs.cell(row, col) {
+        .Some(.Text(b)) => std.text.from_utf8_lossy(b.view_of()),
+        _ => "",
+    }
+}
+fn cell_u64(rs: bsqlite.RowSet, row: u64, col: u64) -> u64 {
+    match rs.cell(row, col) {
+        .Some(.Int(i)) => std.num.max(i, 0).to_u64(),
+        .Some(.Real(f)) => std.num.max(f, 0.0).to_u64(),
+        _ => 0,
+    }
+}
+fn cell_i64(rs: bsqlite.RowSet, row: u64, col: u64) -> i64 {
+    match rs.cell(row, col) {
+        .Some(.Int(i)) => i,
+        _ => 0,
+    }
+}
+fn cell_f64(rs: bsqlite.RowSet, row: u64, col: u64) -> f64 {
+    match rs.cell(row, col) {
+        .Some(.Real(f)) => f,
+        .Some(.Int(i)) => i.to_f64(),
+        _ => 0.0,
+    }
+}
+
+/// Opens (creating if needed) the database and makes sure the tables exist.
+pub fn open_db(data_dir: str) -> bsqlite.Database needs { std.sys.Fs } fails { bsqlite.Error } {
+    let db = bsqlite.Database.open_rw(db_path(data_dir))?
+    errdefer bsqlite.Database.close(move db)
+    let _ = db.exec(SCHEMA)?
+    db
+}
+
+pub fn write_jobs(mut db: bsqlite.Database, jobs: Vec<Job>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = db.exec("BEGIN")?
+    let _ = db.exec("DELETE FROM jobs")?
+    for j in jobs {
+        let row: Vec<bsqlite.OwnedVal> = [
+            n(j.id), t(j.path), t(j.name), t(j.codec), t(j.encoder), n(j.quality), t(j.preset),
+            n(if j.replace { 1 } else { 0 }), t(j.status), r(j.progress), t(j.speed),
+            n(j.in_size), n(j.out_size), r(j.duration_s), t(j.message), t(j.output), n(j.elapsed_s),
+        ]
+        let _ = db.exec_params(
+            "INSERT INTO jobs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.view_of())?
+    }
+    let _ = db.exec("COMMIT")?
+}
+
+pub fn write_videos(mut db: bsqlite.Database, videos: Vec<Video>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = db.exec("BEGIN")?
+    let _ = db.exec("DELETE FROM videos")?
+    for v in videos {
+        if !v.probed { continue }
+        let row: Vec<bsqlite.OwnedVal> = [
+            t(v.path), t(v.rel), t(v.name), n(v.size), .Int(v.mtime), t(v.codec),
+            n(v.width), n(v.height), r(v.duration_s), n(v.bitrate),
+        ]
+        let _ = db.exec_params("INSERT OR REPLACE INTO videos VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.view_of())?
+    }
+    let _ = db.exec("COMMIT")?
+}
+
+/// Saved jobs; anything that was running when AeroFlow stopped is queued again.
+pub fn read_jobs(mut db: bsqlite.Database) -> Vec<Job> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let rs = db.query("SELECT id, path, name, codec, encoder, quality, preset, replace_original, status, progress, speed, in_size, out_size, duration_s, message, output, elapsed_s FROM jobs ORDER BY id")?
+    let jobs = Vec.with_capacity<Job>(rs.len())
+    for i in 0..rs.len() {
+        let status = cell_text(rs, i, 8)
+        let interrupted = status == "running"
+        jobs.push(Job {
+            id: cell_u64(rs, i, 0), path: cell_text(rs, i, 1), name: cell_text(rs, i, 2),
+            codec: cell_text(rs, i, 3), encoder: cell_text(rs, i, 4), quality: cell_u64(rs, i, 5),
+            preset: cell_text(rs, i, 6), replace: cell_u64(rs, i, 7) == 1,
+            status: if interrupted { "queued" } else { status.clone() },
+            progress: if interrupted { 0.0 } else { cell_f64(rs, i, 9) },
+            speed: cell_text(rs, i, 10), in_size: cell_u64(rs, i, 11), out_size: cell_u64(rs, i, 12),
+            duration_s: cell_f64(rs, i, 13),
+            message: if interrupted { "Reprise après redémarrage" } else { cell_text(rs, i, 14) },
+            output: cell_text(rs, i, 15), elapsed_s: cell_u64(rs, i, 16), cancel: false,
+        })
+    }
+    jobs
+}
+
+/// The last scan's results, used as the ffprobe cache on the next scan.
+pub fn read_videos(mut db: bsqlite.Database) -> Vec<Video> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let rs = db.query("SELECT path, rel, name, size, mtime, codec, width, height, duration_s, bitrate FROM videos ORDER BY rel")?
+    let videos = Vec.with_capacity<Video>(rs.len())
+    for i in 0..rs.len() {
+        videos.push(Video {
+            path: cell_text(rs, i, 0), rel: cell_text(rs, i, 1), name: cell_text(rs, i, 2),
+            size: cell_u64(rs, i, 3), mtime: cell_i64(rs, i, 4), codec: cell_text(rs, i, 5),
+            width: cell_u64(rs, i, 6), height: cell_u64(rs, i, 7), duration_s: cell_f64(rs, i, 8),
+            bitrate: cell_u64(rs, i, 9), probed: true,
+        })
+    }
+    videos
+}
+
+/// Imports a `history.json` left by AeroFlow 0.1.0 once, then renames it.
+fn legacy_jobs(data_dir: str) -> Vec<Job> needs { std.sys.Fs } {
+    let path = std.path.join(data_dir, "history.json")
+    let text = try { std.sys.Fs.read_text(path)? } catch {
+        std.sys.IoError { .. } => "",
+        std.Malformed { .. } => "",
+    }
+    if text == "" { return Vec.new<Job>() }
+    let jobs = try { std.json.decode<Vec<Job>>(text)? } catch { std.json.Bad { .. } => Vec.new<Job>() }
+    let _ = try std.sys.Fs.rename(path, std.path.join(data_dir, "history.json.migrated"))
+    for j in mut jobs {
+        if j.status == "running" {
+            j.status = "queued"
+            j.progress = 0.0
+        }
+        j.cancel = false
+    }
+    jobs
+}
+
+/// Startup: everything saved, plus a one-time import of the old JSON history.
+pub fn load_all(data_dir: str) -> (Vec<Job>, Vec<Video>, str) needs { std.sys.Fs } {
+    let got = try {
+        let db = open_db(data_dir)?
+        defer bsqlite.Database.close(move db)
+        let jobs = read_jobs(mut db)?
+        let videos = read_videos(mut db)?
+        if jobs.is_empty() {
+            let old = legacy_jobs(data_dir)
+            if !old.is_empty() { write_jobs(mut db, old)? }
+            (read_jobs(mut db)?, videos)
+        } else {
+            (jobs, videos)
+        }
+    }
+    match got {
+        .Ok((jobs, videos)) => (jobs, videos, ""),
+        .Err(e) => (Vec.new<Job>(), Vec.new<Video>(), "Base ${db_path(data_dir)} illisible : $e"),
+    }
+}
+
+/// Writes whatever changed since the last save (called by the encoding thread
+/// and once at shutdown). On failure the flags stay set so the next call retries.
+pub fn persist(st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Fs } {
+    let (data_dir, jobs, videos) = std.sync.Shared.with_mutex(st, { mut s =>
+        let j: Option<Vec<Job>> = if s.jobs_dirty { .Some(s.jobs.clone()) } else { .None }
+        let v: Option<Vec<Video>> = if s.videos_dirty && !s.scanning { .Some(s.videos.clone()) } else { .None }
+        if j.is_some() { s.jobs_dirty = false }
+        if v.is_some() { s.videos_dirty = false }
+        (s.data_dir.clone(), j, v)
+    })
+    if jobs.is_none() && videos.is_none() { return }
+    let wrote_jobs = jobs.is_some()
+    let wrote_videos = videos.is_some()
+    let saved = try {
+        let db = open_db(data_dir)?
+        defer bsqlite.Database.close(move db)
+        if jobs is .Some(js) { write_jobs(mut db, js)? }
+        if videos is .Some(vs) { write_videos(mut db, vs)? }
+    }
+    std.sync.Shared.with_mutex(st, { mut s =>
+        if saved is .Err(e) {
+            s.db_error = "Écriture de ${db_path(s.data_dir)} impossible : $e"
+            if wrote_jobs { s.jobs_dirty = true }
+            if wrote_videos { s.videos_dirty = true }
+        } else {
+            s.db_error = ""
+        }
+    })
+}
+
+test "jobs and videos round-trip through bsqlite" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("aeroflow-db")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let job = Job {
+            id: 7, path: "/media/Film été.mkv", name: "Film été.mkv", codec: "av1", encoder: "libsvtav1",
+            quality: 30, preset: "balanced", replace: true, status: "running", progress: 42.5, speed: "1.2x",
+            in_size: 5_000_000_000, out_size: 0, duration_s: 5400.5, message: "x", output: "",
+            elapsed_s: 60, cancel: false,
+        }
+        let video = Video {
+            path: "/media/a.mp4", rel: "a.mp4", name: "a.mp4", size: 123, mtime: -5, codec: "h264",
+            width: 1920, height: 1080, duration_s: 12.5, bitrate: 8000, probed: true,
+        }
+        {
+            let db = open_db(dir.path())?
+            defer bsqlite.Database.close(move db)
+            write_jobs(mut db, [job])?
+            write_videos(mut db, [video])?
+        }
+
+        let (jobs, videos, err) = load_all(dir.path())
+        assert err == ""
+        assert jobs.len() == 1
+        assert jobs[0].id == 7
+        assert jobs[0].name == "Film été.mkv"
+        assert jobs[0].status == "queued"
+        assert jobs[0].replace
+        assert jobs[0].in_size == 5_000_000_000
+        assert videos.len() == 1
+        assert videos[0].mtime == -5
+        assert videos[0].height == 1080
+        assert videos[0].duration_s == 12.5
+    }
+}

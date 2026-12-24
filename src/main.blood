@@ -1,0 +1,81 @@
+namespace aeroflow
+
+fn env_or(name: str, fallback: str) -> str needs { std.sys.Env } {
+    let v = std.sys.Env.var(name) ?? ""
+    if v == "" { fallback.clone() } else { v }
+}
+
+fn read_page(web: str, file: str) -> str needs { std.sys.Fs } {
+    try { std.sys.Fs.read_text(std.path.join(web, file))? } catch {
+        std.sys.IoError { .. } => "<h1>AeroFlow</h1><p>$file introuvable dans $web</p>",
+        std.Malformed { .. } => "<h1>AeroFlow</h1><p>$file illisible</p>",
+    }
+}
+
+/// AeroFlow: scans a media library, shows what weighs the most, and re-encodes
+/// videos to H.265 / AV1 (AV2 when the ffmpeg build has it) with ffmpeg,
+/// on the GPU when one is passed into the container.
+///
+/// Settings (environment):
+///   AEROFLOW_PORT        HTTP port (default 8080)
+///   AEROFLOW_MEDIA_DIR   library root (default /media)
+///   AEROFLOW_DATA_DIR    SQLite database aeroflow.db (default /config)
+///   AEROFLOW_WEB_DIR     folder holding index.html (default /app/web)
+///   AEROFLOW_DISABLE_GPU 1 = software encoders only
+///   AEROFLOW_THEME       page served on / : aero (default) or blood
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let port = std.num.parse_u64(env_or("AEROFLOW_PORT", "8080")) ?? 8080
+        let media = env_or("AEROFLOW_MEDIA_DIR", "/media")
+        let data = env_or("AEROFLOW_DATA_DIR", "/config")
+        let web = env_or("AEROFLOW_WEB_DIR", "/app/web")
+        let skip_hw = env_or("AEROFLOW_DISABLE_GPU", "0") == "1"
+        let _ = try std.sys.Fs.make_dir_all(data)
+        let aero = read_page(web, "index.html")
+        let blood = read_page(web, "blood.html")
+        let home = if env_or("AEROFLOW_THEME", "aero") == "blood" { blood.clone() } else { aero.clone() }
+        let (jobs, videos, db_error) = load_all(data)
+        if db_error != "" { std.sys.Stdio.eprintln("aeroflow: $db_error") }
+        let next_id = jobs.fold(1u64, { (acc: u64, j: Job) -> u64 => std.num.max(acc, j.id + 1) })
+
+        let st = std.sync.Shared.new_mutex(State {
+            jobs, next_id, jobs_dirty: false, videos_dirty: false, db_error,
+            videos, scanning: false, scan_requested: true,
+            scan_done: 0, scan_total: 0, scan_message: "",
+            encoders: Vec.new<Encoder>(), encoders_ready: false,
+            gpu_nvidia: false, gpu_dri: false,
+            media_dir: media.clone(), data_dir: data.clone(), ffmpeg_version: "",
+        })
+        std.sys.Stdio.eprintln("AeroFlow 0.1.0 — http://0.0.0.0:$port  (médias : $media)")
+
+        let code: u8 = provide { Api(st, home, aero, blood) } {
+            scope {
+                let w = fork { worker(st.share(), skip_hw) }
+                let sc = fork { scanner(st.share()) }
+                defer std.tasks.Task.cancel(move w)
+                defer std.tasks.Task.cancel(move sc)
+                try {
+                    let listener = http.listen_on(http.ANY_ADDR, port.to_u16())?
+                    defer { std.sys.Net.close(move listener) ?? () }
+                    let signals = std.sys.Signals.open([.Int, .Term])?
+                    defer signals.close() ?? ()
+                    http.serve_on_signals(listener, signals, http.ServeOptions {}, { _ => .Continue })?
+                    0
+                } catch {
+                    std.sys.IoError { kind, path } => {
+                        std.sys.Stdio.eprintln("aeroflow: le serveur s'est arrêté : $kind $path")
+                        1
+                    },
+                    _ => 2,
+                }
+            }
+        }
+        std.sync.Shared.with_mutex(st, { mut s =>
+            s.jobs_dirty = true
+            s.scanning = false
+        })
+        persist(st)
+        std.sync.Shared.release_mutex(move st)
+        code
+    }
+}

@@ -1,0 +1,5 @@
+.blood/
+.git/
+*.md
+docker-compose*.yml
+aeroflow

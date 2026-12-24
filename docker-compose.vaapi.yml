@@ -1,0 +1,10 @@
+# GPU Intel (Quick Sync / VA-API) ou AMD (VA-API).
+# Si l'accès est refusé, ajoutez le GID du groupe "render" de l'hôte :
+#   getent group render | cut -d: -f3
+services:
+  aeroflow:
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${RENDER_GID:-109}"
+      - video

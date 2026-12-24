@@ -1,0 +1,193 @@
+namespace aeroflow
+
+/// What ffprobe tells us about a file.
+@derive(Copy)
+pub struct Probe {
+    width: u64,
+    height: u64,
+    duration_s: f64,
+    bitrate: u64,
+}
+
+/// A file found on disk before probing.
+pub struct Found {
+    path: str,
+    rel: str,
+    name: str,
+    size: u64,
+    mtime: i64,
+}
+
+/// Parses ffprobe's `-of default=nw=1` output (`key=value` per line).
+pub fn parse_probe(out: str) -> (str, Probe) {
+    let codec = ""
+    let p = Probe { width: 0, height: 0, duration_s: 0.0, bitrate: 0 }
+    for line in out.lines() {
+        let eq = line.find("=") ?? line.len()
+        if eq >= line.len() { continue }
+        let kv: view str = line[0..eq]
+        let k = kv.clone()
+        let vv: view str = line[eq + 1..line.len()]
+        let v = vv.trim()
+        if k == "codec_name" && codec == "" { codec = v.clone() }
+        else if k == "width" && p.width == 0 { p.width = to_u64(v) }
+        else if k == "height" && p.height == 0 { p.height = to_u64(v) }
+        else if k == "duration" && p.duration_s == 0.0 { p.duration_s = to_f64(v) }
+        else if k == "bit_rate" && v != "N/A" { p.bitrate = to_u64(v) }
+    }
+    (codec, p)
+}
+
+/// Runs ffprobe on `path`. Unreadable files come back with codec "?".
+pub fn probe(path: str) -> (str, Probe) needs { std.sys.Process } {
+    let cmd = std.sys.command("ffprobe")
+    for a in ["-v", "error", "-select_streams", "V:0",
+              "-show_entries", "stream=codec_name,width,height:format=duration,bit_rate",
+              "-of", "default=nw=1"] {
+        std.sys.arg(mut cmd, a)
+    }
+    std.sys.arg(mut cmd, path)
+    std.sys.timeout(mut cmd, 60_000_000_000)
+    let out = try { std.sys.Process.run(cmd)?.stdout } catch {
+        std.sys.IoError { .. } => "",
+        std.sys.Nonzero { .. } => "",
+    }
+    if out == "" { return ("?", Probe { width: 0, height: 0, duration_s: 0.0, bitrate: 0 }) }
+    parse_probe(out)
+}
+
+/// AeroFlow's temporary output for job `id` is `.<stem>.aeroflow-<id>.mkv`;
+/// answers that id, or `.None` for any other name.
+pub fn temp_job_id(name: str) -> Option<u64> {
+    if !name.starts_with(".") || !name.ends_with(".mkv") { return .None }
+    let at = name.rfind(".aeroflow-") ?? name.len()
+    if at >= name.len() { return .None }
+    let digits: view str = name[at + 10..name.len() - 4]
+    let id = std.num.parse_u64(digits.to_owned()) ?? 0
+    if id == 0 { .None } else { .Some(id) }
+}
+
+/// Walks `root` recursively and lists every video file. Hidden entries are
+/// skipped, except AeroFlow's temporary outputs, which come back in the
+/// second list as (path, job id).
+pub fn walk(root: str) -> (Vec<Found>, Vec<(str, u64)>) needs { std.sys.Fs } {
+    let found = Vec.new<Found>()
+    let temps = Vec.new<(str, u64)>()
+    let stack = Vec.new<str>()
+    stack.push(root.clone())
+    loop (guard: u64 = 0) {
+        if stack.is_empty() || guard > 1_000_000 { break }
+        let dir = stack.pop() ?? ""
+        let entries = try { std.sys.Fs.list(dir)? } catch { std.sys.IoError { .. } => Vec.new<std.sys.DirEntry>() }
+        for e in entries {
+            if e.kind is .File && temp_job_id(e.name) is .Some(id) {
+                temps.push((std.path.join(dir, e.name), id))
+                continue
+            }
+            if e.name.starts_with(".") || e.name.starts_with("@") { continue }
+            let full = std.path.join(dir, e.name)
+            let kind = if e.kind is .Symlink {
+                (try { std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(full))?.kind } catch {
+                    std.sys.IoError { .. } => std.sys.FileKind.Other,
+                })
+            } else { e.kind }
+            if kind is .Dir {
+                stack.push(full)
+            } else if kind is .File && is_video_name(e.name) {
+                let st = try { std.sys.Fs.stat(full)? } catch { std.sys.IoError { .. } => continue }
+                found.push(Found {
+                    rel: std.path.relative(root, full),
+                    path: full,
+                    name: e.name.clone(),
+                    size: st.len,
+                    mtime: st.modified.ns,
+                })
+            }
+        }
+        continue(guard + 1)
+    }
+    (found, temps)
+}
+
+/// The scanner thread: waits for a scan request, walks the library and probes
+/// new or changed files (unchanged ones keep their earlier probe).
+pub fn scanner(move st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Fs, std.sys.Process, std.tasks.Tasks } {
+    loop (tick: u64 = 0) {
+        if (try std.tasks.sleep(std.time.millis(400))) is .Err(_) { break }
+        let (wanted, root, known) = std.sync.Shared.with_mutex(st, { mut s =>
+            if s.scan_requested && !s.scanning {
+                s.scan_requested = false
+                s.scanning = true
+                s.scan_done = 0
+                s.scan_total = 0
+                s.scan_message = "Exploration des dossiers…"
+                (true, s.media_dir.clone(), s.videos.clone())
+            } else {
+                (false, "", Vec.new<Video>())
+            }
+        })
+        if !wanted { continue(tick + 1) }
+
+        let (files, temps) = walk(root)
+        let total = files.len()
+        // Leftovers of encodes killed mid-way (container killed, power cut…):
+        // delete those whose job is not about to run again.
+        for tmp in temps {
+            let active = std.sync.Shared.with_mutex(st, { s =>
+                s.jobs.find({ j => j.id == tmp.1 && (j.status == "queued" || j.status == "running") }).is_some()
+            })
+            if !active { let _ = try std.sys.Fs.remove(tmp.0) }
+        }
+        std.sync.Shared.with_mutex(st, { mut s =>
+            s.scan_total = total
+            s.scan_message = "Analyse de $total vidéos…"
+        })
+
+        let fresh = Vec.with_capacity<Video>(total)
+        let i: u64 = 0
+        for f in files {
+            let cached = known.find({ v => v.path == f.path && v.size == f.size && v.mtime == f.mtime && v.probed })
+            if cached is .Some(v) {
+                fresh.push(v)
+            } else {
+                let (codec, p) = probe(f.path)
+                fresh.push(Video {
+                    path: f.path.clone(), rel: f.rel.clone(), name: f.name.clone(),
+                    size: f.size, mtime: f.mtime, codec,
+                    width: p.width, height: p.height, duration_s: p.duration_s,
+                    bitrate: p.bitrate, probed: true,
+                })
+            }
+            i = i + 1
+            if i % 5 == 0 || i == total {
+                let done = i
+                std.sync.Shared.with_mutex(st, { mut s => s.scan_done = done })
+            }
+        }
+        std.sync.Shared.with_mutex(st, { mut s =>
+            s.videos = fresh.clone()
+            s.videos_dirty = true
+            s.scanning = false
+            s.scan_done = total
+            s.scan_message = "$total vidéos trouvées"
+        })
+        continue(tick + 1)
+    }
+    std.sync.Shared.release_mutex(move st)
+}
+
+test "temporary outputs are recognised" {
+    assert temp_job_id(".Film (2020).aeroflow-12.mkv") == .Some(12)
+    assert temp_job_id(".aeroflow-x.mkv").is_none()
+    assert temp_job_id("Film.aeroflow-3.mkv").is_none()
+    assert temp_job_id(".Film.mkv").is_none()
+}
+
+test "ffprobe output is parsed" {
+    let (c, p) = parse_probe("codec_name=h264\nwidth=1920\nheight=1080\nduration=5400.120000\nbit_rate=8000000\n")
+    assert c == "h264"
+    assert p.width == 1920
+    assert p.height == 1080
+    assert p.bitrate == 8000000
+    assert p.duration_s > 5400.0
+}

@@ -1,0 +1,11 @@
+# GPU NVIDIA (NVENC H.265 ; AV1 sur RTX 40xx et plus).
+# Prérequis sur l'hôte : pilote NVIDIA + NVIDIA Container Toolkit.
+services:
+  aeroflow:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu, video, compute, utility]

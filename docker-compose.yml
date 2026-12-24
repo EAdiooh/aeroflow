@@ -1,0 +1,18 @@
+# CPU seul. Ajoutez un fichier GPU :
+#   NVIDIA      : docker compose -f docker-compose.yml -f docker-compose.nvidia.yml up -d
+#   Intel / AMD : docker compose -f docker-compose.yml -f docker-compose.vaapi.yml up -d
+services:
+  aeroflow:
+    build: .
+    image: aeroflow:latest
+    container_name: aeroflow
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ${MEDIA_PATH:-./media}:/media     # votre dossier films / séries
+      - ./config:/config                  # historique des conversions
+    environment:
+      - TZ=Europe/Paris
+      # - AEROFLOW_DISABLE_GPU=1          # forcer les encodeurs logiciels
+      # - AEROFLOW_THEME=blood            # interface Blood sur / (sinon Frutiger Aero)
