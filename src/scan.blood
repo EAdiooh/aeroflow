@@ -12,6 +12,11 @@ pub struct Probe {
 /// A file found on disk before probing.
 pub struct Found {
     library: u64,
+    links: u64,
+    linked: str,
+    twin: str,
+    dev: u64,
+    inode: u64,
     path: str,
     rel: str,
     name: str,
@@ -100,9 +105,18 @@ pub fn walk(start: str, root: str, library: u64) -> (Vec<Found>, Vec<(str, u64)>
             if kind is .Dir {
                 stack.push(full)
             } else if kind is .File && is_video_name(e.name) {
-                let st = try { std.sys.Fs.stat(full)? } catch { std.sys.IoError { .. } => continue }
+                let is_link = e.kind is .Symlink
+                let st = try {
+                    if is_link { std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(full))? } else { std.sys.Fs.stat(full)? }
+                } catch { std.sys.IoError { .. } => continue }
+                let target = if is_link { std.sys.Fs.resolve(full) ?? "" } else { "" }
                 found.push(Found {
                     library,
+                    links: st.nlink,
+                    linked: if is_link { "symlink" } else if st.nlink > 1 { "hardlink" } else { "" },
+                    twin: target,
+                    dev: st.dev,
+                    inode: st.inode,
                     rel: std.path.relative(root, full),
                     path: full,
                     name: e.name.clone(),
@@ -114,6 +128,37 @@ pub fn walk(start: str, root: str, library: u64) -> (Vec<Found>, Vec<(str, u64)>
         continue(guard + 1)
     }
     (found, temps)
+}
+
+/// Finds where hard-linked files also live: walks `root` (e.g. /data, which
+/// holds /data/torrents in the TRaSH layout) except the folders in `skip`
+/// (the libraries themselves), looking for video files whose device + inode
+/// is in `want`. Answers "dev:inode" -> path.
+pub fn find_twins(root: str, skip: Vec<str>, want: Set<str>) -> Map<str, str> needs { std.sys.Fs } {
+    let out = Map.new<str, str>()
+    if want.len() == 0 { return out }
+    let stack = Vec.new<str>()
+    stack.push(root.clone())
+    loop (guard: u64 = 0) {
+        if stack.is_empty() || guard > 1_000_000 || out.len() >= want.len() { break }
+        let dir = stack.pop() ?? ""
+        let entries = try { std.sys.Fs.list(dir)? } catch { std.sys.IoError { .. } => Vec.new<std.sys.DirEntry>() }
+        for e in entries {
+            if e.name.starts_with(".") || e.name.starts_with("@") { continue }
+            let full = std.path.join(dir, e.name)
+            if e.kind is .Dir {
+                if skip.find({ p => is_within(full, p) }).is_none() { stack.push(full) }
+            } else if e.kind is .File && is_video_name(e.name) {
+                let st = try { std.sys.Fs.stat(full)? } catch { std.sys.IoError { .. } => continue }
+                if st.nlink > 1 {
+                    let key = "${st.dev}:${st.inode}"
+                    if want.contains(key) && !out.contains(key) { out.insert(key, full) }
+                }
+            }
+        }
+        continue(guard + 1)
+    }
+    out
 }
 
 /// Counts the video files directly inside `dir` (for the folder browser).
@@ -129,7 +174,7 @@ pub fn count_videos(dir: str) -> u64 needs { std.sys.Fs } {
 pub fn scanner(move st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Fs, std.sys.Process, std.tasks.Tasks } {
     loop (tick: u64 = 0) {
         if (try std.tasks.sleep(std.time.millis(400))) is .Err(_) { break }
-        let (wanted, scope, libs, known) = std.sync.Shared.with_mutex(st, { mut s =>
+        let (wanted, scope, libs, known, browse_root, all_libs) = std.sync.Shared.with_mutex(st, { mut s =>
             if s.scan_requested && !s.scanning {
                 s.scan_requested = false
                 s.scanning = true
@@ -140,9 +185,11 @@ pub fn scanner(move st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.
                 s.scan_scope = ""
                 let on = s.libraries.clone()
                 on.retain({ l => l.enabled && (scope == "" || is_within(scope, l.path)) })
-                (true, scope, on, s.videos.clone())
+                let paths = Vec.new<str>()
+                for l in s.libraries { paths.push(l.path.clone()) }
+                (true, scope, on, s.videos.clone(), s.browse_root.clone(), paths)
             } else {
-                (false, "", Vec.new<Library>(), Vec.new<Video>())
+                (false, "", Vec.new<Library>(), Vec.new<Video>(), "", Vec.new<str>())
             }
         })
         if !wanted { continue(tick + 1) }
@@ -157,6 +204,19 @@ pub fn scanner(move st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.
             temps.append_move(move t)
         }
         let total = files.len()
+        // Hard-linked files (seeding from a torrent folder): find the other
+        // path, unless the browse root is "/" (too big to walk).
+        let want = Set.new<str>()
+        for f in files { if f.linked == "hardlink" { let _ = want.insert("${f.dev}:${f.inode}") } }
+        if want.len() > 0 && browse_root != "/" && browse_root != "" {
+            std.sync.Shared.with_mutex(st, { mut s => s.scan_message = "@scan.twins|${want.len()}" })
+            let twins = find_twins(browse_root, all_libs, want)
+            for f in mut files {
+                if f.linked == "hardlink" {
+                    if twins.lookup("${f.dev}:${f.inode}") is .Some(p) { f.twin = p }
+                }
+            }
+        }
         // Leftovers of encodes killed mid-way (container killed, power cut…):
         // delete those whose job is not about to run again.
         for tmp in temps {
@@ -175,7 +235,9 @@ pub fn scanner(move st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.
         for f in files {
             let cached = known.find({ v => v.path == f.path && v.size == f.size && v.mtime == f.mtime && v.probed })
             if cached is .Some(v) {
-                fresh.push(Video { library: f.library, rel: f.rel.clone(), ..v })
+                // Link state can change without the file changing (torrent
+                // removed): always take it from this scan.
+                fresh.push(Video { library: f.library, rel: f.rel.clone(), links: f.links, linked: f.linked.clone(), twin: f.twin.clone(), ..v })
             } else {
                 let (codec, p) = probe(f.path)
                 fresh.push(Video {
@@ -183,6 +245,7 @@ pub fn scanner(move st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.
                     size: f.size, mtime: f.mtime, codec,
                     width: p.width, height: p.height, duration_s: p.duration_s,
                     bitrate: p.bitrate, probed: true, hdr: p.hdr,
+                    links: f.links, linked: f.linked.clone(), twin: f.twin.clone(),
                 })
             }
             i = i + 1
@@ -238,4 +301,42 @@ test "ffprobe output is parsed" {
     assert d.hdr == "dv"
     let (_, g) = parse_probe("codec_name=hevc\ncolor_transfer=arib-std-b67\n")
     assert g.hdr == "hlg"
+}
+
+test "hard-linked files are seen as seeding and their twin is found" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("aeroflow-seed")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let root = dir.path()
+        let tor = std.path.join(root, "torrents/movies/Film (2020)")
+        let med = std.path.join(root, "media/movies/Film (2020)")
+        std.sys.Fs.make_dir_all(tor)?
+        std.sys.Fs.make_dir_all(med)?
+        let src = std.path.join(tor, "Film (2020).mkv")
+        let dst = std.path.join(med, "Film (2020).mkv")
+        std.sys.write_text(src, "not really a video")?
+        std.sys.Fs.link_os(std.path.OsPath.from_str(src), std.path.OsPath.from_str(dst))?
+        std.sys.write_text(std.path.join(med, "Alone (2021).mkv"), "plain file")?
+
+        let lib = std.path.join(root, "media/movies")
+        let (found, _) = walk(lib, lib, 1)
+        assert found.len() == 2
+        let linked = found.find({ f => f.name == "Film (2020).mkv" }) ?? found[0].clone()
+        let plain = found.find({ f => f.name == "Alone (2021).mkv" }) ?? found[0].clone()
+        assert linked.linked == "hardlink"
+        assert linked.links == 2
+        assert plain.linked == ""
+
+        let want = Set.new<str>()
+        let _ = want.insert("${linked.dev}:${linked.inode}")
+        let twins = find_twins(root, [lib], want)
+        let twin = twins.lookup("${linked.dev}:${linked.inode}") ?? ""
+        assert twin.ends_with("torrents/movies/Film (2020)/Film (2020).mkv")
+
+        assert is_held(true, "hardlink", twin)
+        assert !is_held(false, "hardlink", twin)
+        assert !is_held(true, "", "")
+        std.sys.Fs.remove(src)?
+        assert !is_held(true, "hardlink", twin)
+    }
 }

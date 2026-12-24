@@ -137,6 +137,9 @@ input[type=range]::-moz-range-thumb{width:12px; height:12px; background:var(--ac
 .lang-btn{color:var(--muted)} .lang-btn b{color:var(--accent); font-weight:500}
 .log{background:#050505; color:#cfcfcf; border:1px solid var(--card-border); border-radius:0}
 
+.tag.seed{color:var(--fg); box-shadow:inset 0 0 0 1px var(--fg); text-transform:lowercase}
+.tag.pend{color:var(--faint); box-shadow:inset 0 0 0 1px #333; text-transform:lowercase}
+
 /* ---------- hatched bars ---------- */
 .bar,.sizebar{border-radius:0; border:0; box-shadow:none; background:repeating-linear-gradient(-55deg,#2c2c2c 0 1px,transparent 1px 4px)}
 .bar{height:6px} .sizebar{height:12px; margin-top:0; min-width:90px}

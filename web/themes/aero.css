@@ -138,6 +138,9 @@ input:focus,select:focus,textarea:focus{border-color:#4cbcf0; box-shadow:inset 0
 .log{background:#0b2233; color:#d8f1ff; border:1px solid #9fd3ef}
 .lang-btn b{color:#0a6fa8}
 
+.tag.seed{color:#0e7a6c; background:linear-gradient(180deg,#eefffb,#c9f3ea); border-color:#8adfcf; text-transform:lowercase}
+.tag.pend{color:#6a7f8c; background:#f6f9fa; border-color:#c9d6de; text-transform:lowercase}
+
 /* ---------- bars ---------- */
 .bar{height:14px; background:linear-gradient(180deg,#d9eef8,#fff); border:1px solid #b6dcef; box-shadow:inset 0 2px 3px rgba(0,70,120,.15)}
 .bar > i{position:relative; overflow:hidden; box-shadow:inset 0 1px 0 rgba(255,255,255,.9);

@@ -28,6 +28,14 @@ pub struct Video {
     probed: bool,
     /// "" (SDR), "hdr10", "hlg" or "dv" (Dolby Vision).
     hdr: str = "",
+    /// Number of names this file has on disk (hard links).
+    links: u64 = 1,
+    /// "" (plain file), "hardlink" (also somewhere else, e.g. a torrent
+    /// folder) or "symlink" (points to a file elsewhere).
+    linked: str = "",
+    /// The other place: the hard-linked twin, or the symlink's target
+    /// ("" when not found).
+    twin: str = "",
 }
 
 /// One conversion request and where it stands.
@@ -55,6 +63,10 @@ pub struct Job {
     finished_at: i64 = 0,
     /// Decode on the GPU when one is there (falls back to software on failure).
     hwdec: bool = true,
+    /// The source's link state when it was queued (see Video.linked / twin):
+    /// replacing a linked file frees no space while the other copy exists.
+    linked: str = "",
+    twin: str = "",
     /// Codec of the source file when the job was queued ("" = unknown, jobs from before 0.3).
     src_codec: str = "",
     cancel: bool,
@@ -191,6 +203,11 @@ pub struct Stats {
     running: u64,
     failed: u64,
     saved_bytes: u64,
+    /// Saved on paper, but the original is still on disk through a hard link
+    /// or symlink (seeding): freed once the torrent copy is removed.
+    held_bytes: u64,
+    /// Copy mode: the original is kept next to the copy, nothing freed yet.
+    copy_bytes: u64,
 }
 
 @derive(std.Json)
@@ -227,6 +244,8 @@ pub struct NewJobs {
     skip_light: bool = true,
     /// Convert Dolby Vision files too (their DV layer is lost; HDR10 base kept).
     allow_dv: bool = false,
+    /// Leave out files that are hard-linked or symlinked elsewhere (seeding).
+    skip_seeding: bool = true,
     hwdec: bool = true,
 }
 
@@ -281,6 +300,11 @@ pub struct StatEntry {
     in_size: u64,
     out_size: u64,
     finished_at: i64,
+    replace: bool,
+    linked: str,
+    twin: str,
+    /// The original still exists through its other link: no space freed yet.
+    held: bool,
 }
 
 /// Bytes and files held by one codec.

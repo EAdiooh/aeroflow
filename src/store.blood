@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     in_size INTEGER NOT NULL, out_size INTEGER NOT NULL, duration_s REAL NOT NULL,
     message TEXT NOT NULL, output TEXT NOT NULL, elapsed_s INTEGER NOT NULL,
     finished_at INTEGER NOT NULL DEFAULT 0,
-    src_codec TEXT NOT NULL DEFAULT ''
+    src_codec TEXT NOT NULL DEFAULT '',
+    linked TEXT NOT NULL DEFAULT '', twin TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS libraries (
     id INTEGER PRIMARY KEY,
@@ -30,7 +31,8 @@ CREATE TABLE IF NOT EXISTS media (
     rel TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, mtime INTEGER NOT NULL,
     codec TEXT NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL,
     duration_s REAL NOT NULL, bitrate INTEGER NOT NULL,
-    hdr TEXT NOT NULL DEFAULT ''
+    hdr TEXT NOT NULL DEFAULT '',
+    links INTEGER NOT NULL DEFAULT 1, linked TEXT NOT NULL DEFAULT '', twin TEXT NOT NULL DEFAULT ''
 );
 "#
 
@@ -81,6 +83,15 @@ pub fn open_db(data_dir: str) -> bsqlite.Database needs { std.sys.Fs } fails { b
         // Older caches never looked for HDR: probe every file again once.
         let _ = db.exec("DELETE FROM media")?
     }
+    if (try db.query("SELECT linked FROM jobs LIMIT 1")).is_err() {
+        let _ = db.exec("ALTER TABLE jobs ADD COLUMN linked TEXT NOT NULL DEFAULT ''")?
+        let _ = db.exec("ALTER TABLE jobs ADD COLUMN twin TEXT NOT NULL DEFAULT ''")?
+    }
+    if (try db.query("SELECT linked FROM media LIMIT 1")).is_err() {
+        let _ = db.exec("ALTER TABLE media ADD COLUMN links INTEGER NOT NULL DEFAULT 1")?
+        let _ = db.exec("ALTER TABLE media ADD COLUMN linked TEXT NOT NULL DEFAULT ''")?
+        let _ = db.exec("ALTER TABLE media ADD COLUMN twin TEXT NOT NULL DEFAULT ''")?
+    }
     let probe2 = try db.query("SELECT src_codec FROM jobs LIMIT 1")
     if probe2.is_err() {
         let _ = db.exec("ALTER TABLE jobs ADD COLUMN src_codec TEXT NOT NULL DEFAULT ''")?
@@ -95,10 +106,10 @@ pub fn write_jobs(mut db: bsqlite.Database, jobs: Vec<Job>) needs { std.sys.Fs }
         let row: Vec<bsqlite.OwnedVal> = [
             n(j.id), t(j.path), t(j.name), t(j.codec), t(j.encoder), n(j.quality), t(j.preset),
             n(if j.replace { 1 } else { 0 }), t(j.status), r(j.progress), t(j.speed),
-            n(j.in_size), n(j.out_size), r(j.duration_s), t(j.message), t(j.output), n(j.elapsed_s), .Int(j.finished_at), t(j.src_codec),
+            n(j.in_size), n(j.out_size), r(j.duration_s), t(j.message), t(j.output), n(j.elapsed_s), .Int(j.finished_at), t(j.src_codec), t(j.linked), t(j.twin),
         ]
         let _ = db.exec_params(
-            "INSERT INTO jobs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.view_of())?
+            "INSERT INTO jobs (id, path, name, codec, encoder, quality, preset, replace_original, status, progress, speed, in_size, out_size, duration_s, message, output, elapsed_s, finished_at, src_codec, linked, twin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.view_of())?
     }
     let _ = db.exec("COMMIT")?
 }
@@ -110,16 +121,16 @@ pub fn write_videos(mut db: bsqlite.Database, videos: Vec<Video>) needs { std.sy
         if !v.probed { continue }
         let row: Vec<bsqlite.OwnedVal> = [
             t(v.path), n(v.library), t(v.rel), t(v.name), n(v.size), .Int(v.mtime), t(v.codec),
-            n(v.width), n(v.height), r(v.duration_s), n(v.bitrate), t(v.hdr),
+            n(v.width), n(v.height), r(v.duration_s), n(v.bitrate), t(v.hdr), n(v.links), t(v.linked), t(v.twin),
         ]
-        let _ = db.exec_params("INSERT OR REPLACE INTO media (path, library, rel, name, size, mtime, codec, width, height, duration_s, bitrate, hdr) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.view_of())?
+        let _ = db.exec_params("INSERT OR REPLACE INTO media (path, library, rel, name, size, mtime, codec, width, height, duration_s, bitrate, hdr, links, linked, twin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.view_of())?
     }
     let _ = db.exec("COMMIT")?
 }
 
 /// Saved jobs; anything that was running when AeroFlow stopped is queued again.
 pub fn read_jobs(mut db: bsqlite.Database) -> Vec<Job> needs { std.sys.Fs } fails { bsqlite.Error } {
-    let rs = db.query("SELECT id, path, name, codec, encoder, quality, preset, replace_original, status, progress, speed, in_size, out_size, duration_s, message, output, elapsed_s, finished_at, src_codec FROM jobs ORDER BY id")?
+    let rs = db.query("SELECT id, path, name, codec, encoder, quality, preset, replace_original, status, progress, speed, in_size, out_size, duration_s, message, output, elapsed_s, finished_at, src_codec, linked, twin FROM jobs ORDER BY id")?
     let jobs = Vec.with_capacity<Job>(rs.len())
     for i in 0..rs.len() {
         let status = cell_text(rs, i, 8)
@@ -133,7 +144,7 @@ pub fn read_jobs(mut db: bsqlite.Database) -> Vec<Job> needs { std.sys.Fs } fail
             speed: cell_text(rs, i, 10), in_size: cell_u64(rs, i, 11), out_size: cell_u64(rs, i, 12),
             duration_s: cell_f64(rs, i, 13),
             message: if interrupted { "@job.resumed" } else { cell_text(rs, i, 14) },
-            output: cell_text(rs, i, 15), elapsed_s: cell_u64(rs, i, 16), finished_at: cell_i64(rs, i, 17), src_codec: cell_text(rs, i, 18), cancel: false,
+            output: cell_text(rs, i, 15), elapsed_s: cell_u64(rs, i, 16), finished_at: cell_i64(rs, i, 17), src_codec: cell_text(rs, i, 18), linked: cell_text(rs, i, 19), twin: cell_text(rs, i, 20), cancel: false,
         })
     }
     jobs
@@ -141,14 +152,14 @@ pub fn read_jobs(mut db: bsqlite.Database) -> Vec<Job> needs { std.sys.Fs } fail
 
 /// The last scan's results, used as the ffprobe cache on the next scan.
 pub fn read_videos(mut db: bsqlite.Database) -> Vec<Video> needs { std.sys.Fs } fails { bsqlite.Error } {
-    let rs = db.query("SELECT path, rel, name, size, mtime, codec, width, height, duration_s, bitrate, library, hdr FROM media ORDER BY rel")?
+    let rs = db.query("SELECT path, rel, name, size, mtime, codec, width, height, duration_s, bitrate, library, hdr, links, linked, twin FROM media ORDER BY rel")?
     let videos = Vec.with_capacity<Video>(rs.len())
     for i in 0..rs.len() {
         videos.push(Video {
             path: cell_text(rs, i, 0), rel: cell_text(rs, i, 1), name: cell_text(rs, i, 2),
             size: cell_u64(rs, i, 3), mtime: cell_i64(rs, i, 4), codec: cell_text(rs, i, 5),
             width: cell_u64(rs, i, 6), height: cell_u64(rs, i, 7), duration_s: cell_f64(rs, i, 8),
-            bitrate: cell_u64(rs, i, 9), library: cell_u64(rs, i, 10), probed: true, hdr: cell_text(rs, i, 11),
+            bitrate: cell_u64(rs, i, 9), library: cell_u64(rs, i, 10), probed: true, hdr: cell_text(rs, i, 11), links: cell_u64(rs, i, 12), linked: cell_text(rs, i, 13), twin: cell_text(rs, i, 14),
         })
     }
     videos

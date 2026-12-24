@@ -595,7 +595,7 @@ pub fn run_job(st: std.sync.Shared<std.sync.Mutex<State>>, job: Job)
                 j.elapsed_s = elapsed
                 j.finished_at = now_s
                 j.output = final_path.clone()
-                j.message = if job.replace { "@job.replaced" } else { "@job.copied" }
+                j.message = if !job.replace { "@job.copied" } else if job.linked != "" { "@job.replaced_held" } else { "@job.replaced" }
             }
         }
         // Copy mode: the original stays, so the copy joins the list beside it.

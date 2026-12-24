@@ -181,6 +181,8 @@ td.name .p{font-size:11.5px; color:var(--faint); overflow:hidden; text-overflow:
 @media (hover:none){ .scan-dir{opacity:1} }
 .tag.hdr{color:#8a5cd6; border-color:currentColor}
 .tag.hdr.dv{color:#c0398f}
+.tag.seed{color:#0e8a7a; border-style:solid; text-transform:lowercase}
+.tag.pend{color:var(--faint); text-transform:lowercase}
 .tag.light{color:var(--faint); border-style:dashed; text-transform:lowercase; font-weight:600}
 .more{display:block; margin:10px auto}
 .options{display:flex; flex-direction:column; gap:10px}
@@ -292,6 +294,7 @@ footer{margin-top:18px; text-align:center; font-size:12px; color:var(--faint)}
               <button class="tab" data-f="av1">AV1<span class="n" data-c="av1"></span></button>
               <button class="tab" data-f="hdr">HDR<span class="n" data-c="hdr"></span></button>
               <button class="tab" data-f="light"><span data-i18n="f.light"></span><span class="n" data-c="light"></span></button>
+              <button class="tab" data-f="seed"><span data-i18n="f.seed"></span><span class="n" data-c="seed"></span></button>
               <button class="tab" data-f="other"><span data-i18n="f.other"></span><span class="n" data-c="other"></span></button>
             </div>
             <div class="toolbar">
@@ -341,6 +344,7 @@ footer{margin-top:18px; text-align:center; font-size:12px; color:var(--faint)}
               <div class="tabs" id="presettabs"><button class="tab" data-p="fast" data-i18n="speed.fast"></button><button class="tab on" data-p="balanced" data-i18n="speed.balanced"></button><button class="tab" data-p="quality" data-i18n="speed.quality"></button></div></div>
             <div class="field options">
               <label class="check"><input type="checkbox" id="replace"><span><span data-i18n="opt.replace"></span><br><span class="hint" data-i18n-html="opt.replace_hint"></span></span></label>
+              <label class="check"><input type="checkbox" id="skipseed" checked><span><span data-i18n="opt.skip_seed"></span><br><span class="hint" data-i18n="opt.skip_seed_hint"></span></span></label>
               <label class="check"><input type="checkbox" id="skiplight" checked><span><span data-i18n="opt.skip_light"></span><br><span class="hint" data-i18n="opt.skip_light_hint"></span></span></label>
               <label class="check"><input type="checkbox" id="allowdv"><span><span data-i18n="opt.allow_dv"></span><br><span class="hint" data-i18n="opt.allow_dv_hint"></span></span></label>
               <label class="check"><input type="checkbox" id="hwdec" checked><span><span data-i18n="opt.hwdec"></span><br><span class="hint" data-i18n="opt.hwdec_hint"></span></span></label>
@@ -365,7 +369,7 @@ footer{margin-top:18px; text-align:center; font-size:12px; color:var(--faint)}
   <!-- ===================== STATISTICS ===================== -->
   <main id="statsview" hidden>
     <section class="kpis">
-      <div class="kpi"><div class="k" data-i18n="st.total"></div><div class="v good" id="k-total">—</div><div class="s" data-i18n="st.total_s"></div></div>
+      <div class="kpi"><div class="k" data-i18n="st.total"></div><div class="v good" id="k-total">—</div><div class="s" id="k-total-s"></div></div>
       <div class="kpi"><div class="k" data-i18n="st.files"></div><div class="v" id="k-files">—</div><div class="s" data-i18n="st.files_s"></div></div>
       <div class="kpi"><div class="k" data-i18n="st.avg"></div><div class="v" id="k-pct">—</div><div class="s" data-i18n="st.avg_s"></div></div>
       <div class="kpi"><div class="k" data-i18n="st.best"></div><div class="v good" id="k-best">—</div><div class="s" id="k-bestname"></div></div>
@@ -460,7 +464,15 @@ fr: {
   "vids.title":"Vidéos","vids.desc":"Chaque vidéo des bibliothèques actives, analysée par ffprobe et triée par taille.","vids.rescan":"⟳ Relancer l'analyse",
   "vids.search":"Rechercher un film, une série…","vids.sel_all":"Tout sélectionner","vids.unsel_all":"Tout désélectionner",
   "vids.scanning":"Analyse en cours…","vids.no_lib":"Aucune bibliothèque : ajoutez votre dossier films ou séries ci-dessus.","vids.none_filter":"Aucune vidéo pour ce filtre.","vids.none":"Aucune vidéo dans les bibliothèques actives.",
-  "vids.light":"léger","vids.more":"Afficher plus ({0} restantes)","vids.light_t":"Débit déjà bas pour cette définition ({0} < {1}) : peu à gagner",
+  "vids.light":"léger","f.seed":"En seed","vids.seed":"seed",
+  "vids.seed_hard":"Lien dur : aussi présent dans {0}. Le convertir ne libère de la place qu'après la suppression du torrent.",
+  "vids.seed_hard_unknown":"Lien dur ({0} noms) : présent ailleurs, emplacement non trouvé. Le convertir ne libère de la place qu'après la suppression de l'autre copie.",
+  "vids.seed_sym":"Lien symbolique vers {0}. Le convertir ne libère pas de place tant que la cible existe.",
+  "opt.skip_seed":"Ignorer les fichiers en seed","opt.skip_seed_hint":"Liés à un fichier de torrent (lien dur ou symbolique) : la conversion ne libère pas de place tant que le torrent existe, et le nouveau fichier n'est plus seedable.",
+  "conv.skip_seed":"{0} en seed","kpi.pending":"{0} conversion(s) · +{1} en attente",
+  "st.total_pending":"+{0} en attente : {1} retenus par le seed, {2} en copies conservées","st.held":"seed","st.copy":"copie",
+  "st.held_t":"L'original existe encore via le torrent : la place sera libérée à sa suppression","st.copy_t":"Mode copie : l'original est conservé à côté, rien n'est libéré tant qu'il existe",
+  "@job.replaced_held":"Original remplacé — la place se libérera quand le torrent sera supprimé","@scan.twins":"Recherche des fichiers de torrent liés ({0})…","vids.more":"Afficher plus ({0} restantes)","vids.light_t":"Débit déjà bas pour cette définition ({0} < {1}) : peu à gagner",
   "f.todo":"À optimiser","f.all":"Tout","f.light":"Légers","f.other":"Autres","size.any":"Toutes tailles",
   "col.file":"Fichier","col.codec":"Codec","col.res":"Déf.","col.dur":"Durée","col.rate":"Débit","col.size":"Taille","col.gain":"Gain",
   "col.name":"Nom","col.files":"Fichiers","col.before":"Avant","col.after":"Après","col.saved":"Gagné","col.date":"Le",
@@ -538,7 +550,15 @@ en: {
   "vids.title":"Videos","vids.desc":"Every video of the enabled libraries, probed by ffprobe and sorted by size.","vids.rescan":"⟳ Rescan",
   "vids.search":"Search a movie, a show…","vids.sel_all":"Select all","vids.unsel_all":"Unselect all",
   "vids.scanning":"Scanning…","vids.no_lib":"No library: add your movies or TV folder above.","vids.none_filter":"No video for this filter.","vids.none":"No video in the enabled libraries.",
-  "vids.light":"light","vids.more":"Show more ({0} left)","vids.light_t":"Bitrate already low for this resolution ({0} < {1}): little to gain",
+  "vids.light":"light","f.seed":"Seeding","vids.seed":"seed",
+  "vids.seed_hard":"Hard link: also present in {0}. Converting it frees space only once the torrent is removed.",
+  "vids.seed_hard_unknown":"Hard link ({0} names): present elsewhere, location not found. Converting it frees space only once the other copy is removed.",
+  "vids.seed_sym":"Symbolic link to {0}. Converting it frees no space while the target exists.",
+  "opt.skip_seed":"Skip seeding files","opt.skip_seed_hint":"Linked to a torrent file (hard or symbolic link): converting frees no space while the torrent exists, and the new file can no longer be seeded.",
+  "conv.skip_seed":"{0} seeding","kpi.pending":"{0} conversion(s) · +{1} pending",
+  "st.total_pending":"+{0} pending: {1} held by seeding, {2} in kept copies","st.held":"seed","st.copy":"copy",
+  "st.held_t":"The original still exists through the torrent: space is freed when it is removed","st.copy_t":"Copy mode: the original is kept next to it, nothing is freed while it exists",
+  "@job.replaced_held":"Original replaced — space will be freed when the torrent is removed","@scan.twins":"Looking for linked torrent files ({0})…","vids.more":"Show more ({0} left)","vids.light_t":"Bitrate already low for this resolution ({0} < {1}): little to gain",
   "f.todo":"To optimise","f.all":"All","f.light":"Light","f.other":"Other","size.any":"Any size",
   "col.file":"File","col.codec":"Codec","col.res":"Res.","col.dur":"Length","col.rate":"Bitrate","col.size":"Size","col.gain":"Saving",
   "col.name":"Name","col.files":"Files","col.before":"Before","col.after":"After","col.saved":"Saved","col.date":"On",
@@ -611,9 +631,9 @@ function t(key, ...args){ let s=(I18N[LANG]&&I18N[LANG][key]) ?? I18N.fr[key] ??
 function msg(text){
   if (typeof text!=="string" || !text.startsWith("@")) return text ?? "";
   const [key,...args]=text.split("|");
-  if (key==="@ack.jobs_added"){ const [n,kind,enc,light,dv]=args; let s=t(key,n);
+  if (key==="@ack.jobs_added"){ const [n,kind,enc,light,dv,seed]=args; let s=t(key,n);
     s+= kind==="gpu"? t("@ack.on_gpu",encLabel(enc)) : kind==="cpu"? t("@ack.on_cpu",encLabel(enc)) : t("@ack.on_none");
-    const skip=[]; if(+light) skip.push(t("conv.skip_light",light)); if(+dv) skip.push(t("conv.skip_dv",dv));
+    const skip=[]; if(+seed) skip.push(t("conv.skip_seed",seed)); if(+light) skip.push(t("conv.skip_light",light)); if(+dv) skip.push(t("conv.skip_dv",dv));
     if (skip.length) s+=t("@ack.skipped", skip.join(", ")); return s; }
   if (key==="@job.no_space") return t(key, fmtSize(+args[0]), fmtSize(+args[1]));
   return t(key, ...args);
@@ -651,13 +671,15 @@ function tag(v){ const f=fam(v.codec); const cls=(f==="hevc"||f==="av1")?"new":f
 function lightLimit(h){ return h>=2000? 8e6 : h>=1400? 5e6 : h>=1000? 3e6 : h>=700? 1.5e6 : 8e5; }
 const isLight = (v)=> v.bitrate>0 && v.height>0 && v.bitrate<lightLimit(v.height);
 function isOld(v){ const f=fam(v.codec); return f==="h264"||f==="other"; }
-const isTodo = (v)=> isOld(v) && !isLight(v);
+const isSeed = (v)=> !!v.linked;
+const isTodo = (v)=> isOld(v) && !isLight(v) && !isSeed(v);
+function seedTitle(v){ return v.linked==="symlink"? t("vids.seed_sym", v.twin||"?") : v.twin? t("vids.seed_hard", v.twin) : t("vids.seed_hard_unknown", v.links); }
 function estRatio(src, target){ const f=fam(src);
   if (f==="av1") return target==="av2"?0.25:0;
   if (f==="hevc") return target==="av1"?0.2:target==="av2"?0.35:0;
   if (f==="unknown") return 0;
   return target==="hevc"?0.45:target==="av1"?0.55:0.62; }
-const est = (v) => isLight(v)? 0 : Math.round(v.size*estRatio(v.codec, state.codec));
+const est = (v) => isLight(v)||isSeed(v)? 0 : Math.round(v.size*estRatio(v.codec, state.codec));
 function toast(m){ const el=$("toast"); el.textContent=msg(m); el.classList.add("show"); clearTimeout(el._h); el._h=setTimeout(()=>el.classList.remove("show"),3600); }
 async function api(path, opts){
   const r = await fetch(path, Object.assign({headers:{"Content-Type":"application/json"}}, opts||{}));
@@ -738,7 +760,7 @@ function renderQ(){ const q=+$("quality").value, d=QDEF[state.codec];
 
 /* ===================== videos ===================== */
 function matches(x, f){ const c=fam(x.codec);
-  if (f==="todo") return isTodo(x); if (f==="all") return true; if (f==="light") return isLight(x)&&isOld(x); if (f==="hdr") return !!x.hdr;
+  if (f==="todo") return isTodo(x); if (f==="all") return true; if (f==="light") return isLight(x)&&isOld(x); if (f==="hdr") return !!x.hdr; if (f==="seed") return isSeed(x);
   if (f==="other") return c==="other"||c==="unknown"; return c===f; }
 function filtered(){
   const q=$("q").value.trim().toLowerCase(), min=+$("fsize").value*1e6;
@@ -752,7 +774,8 @@ function renderLib(){
   const shown = Math.min(list.length, state.rowLimit);
   $("rows").innerHTML = list.slice(0,shown).map(v=>{
     const e=est(v), sel=state.selected.has(v.path), light=isLight(v)&&isOld(v);
-    const gain = light? `<span class="tag light" title="${esc(t("vids.light_t", fmtRate(v.bitrate), fmtRate(lightLimit(v.height))))}">${t("vids.light")}</span>`
+    const gain = isSeed(v)? `<span class="tag seed" title="${esc(seedTitle(v))}">${t("vids.seed")}</span>`
+               : light? `<span class="tag light" title="${esc(t("vids.light_t", fmtRate(v.bitrate), fmtRate(lightLimit(v.height))))}">${t("vids.light")}</span>`
                : e? `<span class="save">−${fmtSize(e)}</span>` : `<span class="dim">—</span>`;
     return `<tr class="${sel?"sel":""}" data-p="${esc(v.path)}">
       <td><input type="checkbox" ${sel?"checked":""} aria-label="✓"></td>
@@ -786,17 +809,20 @@ function renderLib(){
 }
 function updateSel(){
   const vids=state.videos.filter(v=>state.selected.has(v.path));
-  const light = $("skiplight").checked? vids.filter(v=>isLight(v)).length : 0;
-  const dv = !$("allowdv").checked? vids.filter(v=>v.hdr==="dv" && !($("skiplight").checked && isLight(v))).length : 0;
-  const kept = vids.filter(v=>!($("skiplight").checked && isLight(v)) && !(!$("allowdv").checked && v.hdr==="dv"));
+  // same order as the server: light, then seeding, then Dolby Vision
+  const offLight=(v)=>$("skiplight").checked && isLight(v), offSeed=(v)=>$("skipseed").checked && isSeed(v), offDv=(v)=>!$("allowdv").checked && v.hdr==="dv";
+  const light = vids.filter(offLight).length;
+  const seed = vids.filter(v=>!offLight(v) && offSeed(v)).length;
+  const dv = vids.filter(v=>!offLight(v) && !offSeed(v) && offDv(v)).length;
+  const kept = vids.filter(v=>!offLight(v) && !offSeed(v) && !offDv(v));
   const size=kept.reduce((a,v)=>a+v.size,0), gain=kept.reduce((a,v)=>a+est(v),0), hdr=kept.filter(v=>v.hdr==="hdr10"||v.hdr==="hlg"||v.hdr==="dv").length;
   const ready = state.info && state.info.encoders_ready && state.info.encoders.some(e=>e.codec===state.codec&&e.available);
   const pe = ready? planned(state.codec, $("encoder").value) : null, on = pe? (pe.kind==="cpu"?" (CPU)":" (GPU)") : "";
   $("go").disabled = !kept.length || !ready;
   $("go").textContent = kept.length? t("conv.go_n", kept.length, CODEC[state.codec], on) : t("conv.go");
   let html = vids.length? t("conv.sel", kept.length, fmtSize(size), fmtSize(gain)) : t("conv.sel_none");
-  const skip=[]; if(light) skip.push(t("conv.skip_light",light)); if(dv) skip.push(t("conv.skip_dv",dv));
-  if (skip.length) html += t("conv.sel_skip", light+dv, skip.join(", "));
+  const skip=[]; if(seed) skip.push(t("conv.skip_seed",seed)); if(light) skip.push(t("conv.skip_light",light)); if(dv) skip.push(t("conv.skip_dv",dv));
+  if (skip.length) html += t("conv.sel_skip", light+seed+dv, skip.join(", "));
   if (hdr) html += t("conv.with_hdr", hdr);
   $("selinfo").innerHTML = html;
 }
@@ -808,7 +834,8 @@ function renderJobs(view, force){
   state.jobsSig=sig; state.lastJobs=view; state.jobs=view.jobs; const s=view.stats;
   $("jobcount").textContent = view.jobs.length;
   $("s-saved").textContent = fmtSize(s.saved_bytes);
-  $("s-done").textContent = t("kpi.done_s", s.done);
+  const pending=(s.held_bytes||0)+(s.copy_bytes||0);
+  $("s-done").textContent = pending? t("kpi.pending", s.done, fmtSize(pending)) : t("kpi.done_s", s.done);
   $("s-queue").textContent = s.queued + s.running;
   $("s-running").textContent = t(s.running? "kpi.running" : s.queued? "kpi.waiting" : "kpi.idle");
   const order={running:0, queued:1, failed:2, done:3, skipped:3, cancelled:4};
@@ -902,7 +929,7 @@ let qT; $("q").addEventListener("input",()=>{ clearTimeout(qT); qT=setTimeout(()
 $("fsize").addEventListener("input",()=>{ state.rowLimit=300; renderLib(); });
 $("flib").addEventListener("input",()=>{ state.lib=$("flib").value; state.rowLimit=300; renderLib(); });
 $("more").addEventListener("click",()=>{ state.rowLimit+=500; renderLib(); });
-["skiplight","allowdv","hwdec"].forEach(id=>$(id).addEventListener("change",updateSel));
+["skiplight","skipseed","allowdv","hwdec"].forEach(id=>$(id).addEventListener("change",updateSel));
 $("codectabs").addEventListener("click",(ev)=>{ const b=ev.target.closest(".tab"); if(b&&!b.disabled) setCodec(b.dataset.c); });
 $("presettabs").addEventListener("click",(ev)=>{ const b=ev.target.closest(".tab"); if(!b) return; state.preset=b.dataset.p; setTabs("presettabs","p",state.preset); });
 $("quality").addEventListener("input",renderQ);
@@ -912,7 +939,7 @@ $("go").addEventListener("click",async()=>{
   const paths=[...state.selected];
   if($("replace").checked && !confirm(t("conv.confirm_replace", paths.length))) return;
   try{ const r=await api("/api/jobs",{method:"POST",body:JSON.stringify({paths,codec:state.codec,encoder:$("encoder").value,quality:+$("quality").value,preset:state.preset,
-      replace:$("replace").checked, skip_light:$("skiplight").checked, allow_dv:$("allowdv").checked, hwdec:$("hwdec").checked})});
+      replace:$("replace").checked, skip_light:$("skiplight").checked, skip_seeding:$("skipseed").checked, allow_dv:$("allowdv").checked, hwdec:$("hwdec").checked})});
     toast(r.message); state.selected.clear(); renderLib(); pollJobsNow(); }catch(e){ toast(t("common.error", e.message)) }
 });
 $("jobs").addEventListener("click",async(ev)=>{ const c=ev.target.closest("[data-cancel]"), r=ev.target.closest("[data-retry]"), l=ev.target.closest("[data-log]");
@@ -997,6 +1024,9 @@ async function loadStats(){
   if (location.hash==="#stats") later("stats", loadStats, 30000);
 }
 const gainOf = (e)=> e.status==="done" && e.in_size>e.out_size ? e.in_size-e.out_size : 0;
+/* Space really given back to the disk: replaced originals that were not
+   kept alive by a torrent link. Copies and held originals are "pending". */
+const realGain = (e)=> e.replace && !e.held ? gainOf(e) : 0;
 function fmtDate(s){ return s? new Date(s*1000).toLocaleDateString(LANG==="en"?"en-GB":"fr-FR",{day:"2-digit",month:"2-digit",year:"2-digit"}) : t("st.before_tracking"); }
 function buildTree(){
   const libs=new Map(sx.data.libraries.map(l=>[l.id,l])), roots=new Map();
@@ -1031,7 +1061,8 @@ function trFolder(k, depth, open, key){
 }
 function trFile(e, label, depth){
   const g=gainOf(e);
-  return `<tr class="tl"><td style="padding-left:${10+depth*20+16}px" title="${esc(e.rel)}">${esc(label)}${e.status==="skipped"?` <span class="dim">${t("st.ignored")}</span>`:""}</td>
+  const note = e.status!=="done"? "" : !e.replace? ` <span class="tag pend" title="${esc(t("st.copy_t"))}">${t("st.copy")}</span>` : e.held? ` <span class="tag seed" title="${esc(t("st.held_t"))}">${t("st.held")}</span>` : "";
+  return `<tr class="tl"><td style="padding-left:${10+depth*20+16}px" title="${esc(e.rel)}">${esc(label)}${e.status==="skipped"?` <span class="dim">${t("st.ignored")}</span>`:""}${note}</td>
     <td class="r dim">${CODEC[e.codec]||esc(e.codec)}</td><td class="r dim">${fmtSize(e.in_size)}</td>
     <td class="r dim">${e.status==="done"? fmtSize(e.out_size) : "—"}</td><td class="r save">${g? "−"+fmtSize(g):"—"}</td>
     <td class="r">${pctTxt(g,e.in_size)}</td><td class="r dim hide-sm">${fmtDate(e.finished_at)}</td></tr>`;
@@ -1050,11 +1081,14 @@ function rowsOf(n, depth, out){
 }
 function renderStats(){
   const d=sx.data, done=d.entries.filter(e=>e.status==="done");
-  const total=done.reduce((a,e)=>a+gainOf(e),0), before=done.reduce((a,e)=>a+e.in_size,0);
+  const total=done.reduce((a,e)=>a+realGain(e),0), before=done.reduce((a,e)=>a+e.in_size,0);
+  const held=done.filter(e=>e.replace&&e.held).reduce((a,e)=>a+gainOf(e),0), copies=done.filter(e=>!e.replace).reduce((a,e)=>a+gainOf(e),0);
+  $("k-total-s").textContent = held+copies? t("st.total_pending", fmtSize(held+copies), fmtSize(held), fmtSize(copies)) : t("st.total_s");
   const best=done.reduce((m,e)=> !m || gainOf(e)>gainOf(m)? e : m, null);
   $("k-total").textContent = fmtSize(total);
   $("k-files").textContent = done.length;
-  $("k-pct").textContent = before? Math.round(total/before*100)+" %" : "—";
+  const gross=done.reduce((a,e)=>a+gainOf(e),0);
+  $("k-pct").textContent = before? Math.round(gross/before*100)+" %" : "—";
   $("k-best").textContent = best? fmtSize(gainOf(best)) : "—";
   $("k-bestname").textContent = best? best.name : "";
   renderChart(done); renderPies();
@@ -1065,7 +1099,7 @@ function renderStats(){
 }
 function renderChart(done){
   const box=$("chart"), W=820, H=240, L=56, R=14, T=14, B=30, GB=LANG==="en"?"GB":"Go";
-  const pts=done.map(e=>({ t:e.finished_at||0, g:gainOf(e) })).sort((a,b)=>a.t-b.t);
+  const pts=done.map(e=>({ t:e.finished_at||0, g:realGain(e) })).filter(p=>p.g>0).sort((a,b)=>a.t-b.t);
   if (!pts.length){ box.innerHTML=`<div class="empty">${t("st.chart_empty")}</div>`; return; }
   const known=pts.filter(p=>p.t>0), t1=known.length? known[known.length-1].t : Date.now()/1000;
   let t0=known.length? known[0].t : t1-86400;
