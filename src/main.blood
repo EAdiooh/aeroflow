@@ -18,42 +18,65 @@ fn read_page(web: str, file: str) -> str needs { std.sys.Fs } {
 ///
 /// Settings (environment):
 ///   AEROFLOW_PORT        HTTP port (default 8080)
-///   AEROFLOW_MEDIA_DIR   library root (default /media)
+///   AEROFLOW_BROWSE_ROOT the folder browser stays inside it (default /)
+///   AEROFLOW_MEDIA_DIR   optional: first library created on a fresh install
+///   (libraries are otherwise managed from the web UI and kept in the database)
 ///   AEROFLOW_DATA_DIR    SQLite database aeroflow.db (default /config)
 ///   AEROFLOW_WEB_DIR     folder holding index.html (default /app/web)
 ///   AEROFLOW_DISABLE_GPU 1 = software encoders only
-///   AEROFLOW_THEME       page served on / : aero (default) or blood
+///   AEROFLOW_THEME       default theme for browsers that have not chosen one (aero, blood or perso-N)
 pub fn main() -> u8 {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let port = std.num.parse_u64(env_or("AEROFLOW_PORT", "8080")) ?? 8080
-        let media = env_or("AEROFLOW_MEDIA_DIR", "/media")
+        let seed = env_or("AEROFLOW_MEDIA_DIR", "")
+        let browse_root = clean_path(env_or("AEROFLOW_BROWSE_ROOT", "/"))
         let data = env_or("AEROFLOW_DATA_DIR", "/config")
         let web = env_or("AEROFLOW_WEB_DIR", "/app/web")
         let skip_hw = env_or("AEROFLOW_DISABLE_GPU", "0") == "1"
         let _ = try std.sys.Fs.make_dir_all(data)
-        let aero = read_page(web, "index.html")
-        let blood = read_page(web, "blood.html")
-        let home = if env_or("AEROFLOW_THEME", "aero") == "blood" { blood.clone() } else { aero.clone() }
-        let (jobs, videos, db_error) = load_all(data)
+        let page = read_page(web, "index.html")
+        let default_theme = env_or("AEROFLOW_THEME", "aero")
+        let loaded = load_all(data)
+        let db_error = loaded.error
         if db_error != "" { std.sys.Stdio.eprintln("aeroflow: $db_error") }
+        let jobs = loaded.jobs
+        let videos = loaded.videos
+        let libraries = loaded.libraries
         let next_id = jobs.fold(1u64, { (acc: u64, j: Job) -> u64 => std.num.max(acc, j.id + 1) })
+        // Fresh install with AEROFLOW_MEDIA_DIR set: turn it into a first library.
+        let seeded = libraries.is_empty() && seed != "" && (std.sys.Fs.exists(seed) ?? false)
+        if seeded {
+            libraries.push(Library { id: 1, name: "Médias", path: clean_path(seed), kind: "autre", enabled: true })
+        }
+        let next_lib_id = libraries.fold(1u64, { (acc: u64, l: Library) -> u64 => std.num.max(acc, l.id + 1) })
+        let lib_count = libraries.len()
+        let themes: Vec<Theme> = [
+            Theme { id: "aero", name: "Frutiger Aero", builtin: true, css: read_page(web, "themes/aero.css") },
+            Theme { id: "blood", name: "Blood", builtin: true, css: read_page(web, "themes/blood.css") },
+        ]
+        let next_theme_n = loaded.themes.fold(1u64, { (acc: u64, t: Theme) -> u64 =>
+            std.num.max(acc, (std.num.parse_u64(t.id.replace("perso-", "")) ?? 0) + 1)
+        })
+        themes.append_move(move loaded.themes)
 
         let st = std.sync.Shared.new_mutex(State {
-            jobs, next_id, jobs_dirty: false, videos_dirty: false, db_error,
-            videos, scanning: false, scan_requested: true,
+            jobs, next_id, jobs_dirty: false, videos_dirty: false, libs_dirty: seeded, themes_dirty: false, themes, default_theme, next_theme_n, db_error,
+            libraries, next_lib_id, videos, scanning: false, scan_requested: true, scan_scope: "",
             scan_done: 0, scan_total: 0, scan_message: "",
             encoders: Vec.new<Encoder>(), encoders_ready: false,
-            gpu_nvidia: false, gpu_dri: false,
-            media_dir: media.clone(), data_dir: data.clone(), ffmpeg_version: "",
+            gpu_nvidia: false, gpu_dri: false, gpu_nvidia_name: "", gpu_dri_name: "",
+            browse_root: browse_root.clone(), data_dir: data.clone(), ffmpeg_version: "",
         })
-        std.sys.Stdio.eprintln("AeroFlow 0.1.0 — http://0.0.0.0:$port  (médias : $media)")
+        std.sys.Stdio.eprintln("AeroFlow 0.2.0 — http://0.0.0.0:$port  ($lib_count bibliothèque(s), dossiers sous $browse_root)")
 
-        let code: u8 = provide { Api(st, home, aero, blood) } {
+        let code: u8 = provide { Api(st, page) } {
             scope {
                 let w = fork { worker(st.share(), skip_hw) }
                 let sc = fork { scanner(st.share()) }
+                let ps = fork { persister(st.share()) }
                 defer std.tasks.Task.cancel(move w)
                 defer std.tasks.Task.cancel(move sc)
+                defer std.tasks.Task.cancel(move ps)
                 try {
                     let listener = http.listen_on(http.ANY_ADDR, port.to_u16())?
                     defer { std.sys.Net.close(move listener) ?? () }
@@ -72,6 +95,7 @@ pub fn main() -> u8 {
         }
         std.sync.Shared.with_mutex(st, { mut s =>
             s.jobs_dirty = true
+            s.libs_dirty = true
             s.scanning = false
         })
         persist(st)

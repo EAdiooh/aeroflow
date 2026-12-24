@@ -11,6 +11,7 @@ pub struct Probe {
 
 /// A file found on disk before probing.
 pub struct Found {
+    library: u64,
     path: str,
     rel: str,
     name: str,
@@ -70,11 +71,11 @@ pub fn temp_job_id(name: str) -> Option<u64> {
 /// Walks `root` recursively and lists every video file. Hidden entries are
 /// skipped, except AeroFlow's temporary outputs, which come back in the
 /// second list as (path, job id).
-pub fn walk(root: str) -> (Vec<Found>, Vec<(str, u64)>) needs { std.sys.Fs } {
+pub fn walk(start: str, root: str, library: u64) -> (Vec<Found>, Vec<(str, u64)>) needs { std.sys.Fs } {
     let found = Vec.new<Found>()
     let temps = Vec.new<(str, u64)>()
     let stack = Vec.new<str>()
-    stack.push(root.clone())
+    stack.push(start.clone())
     loop (guard: u64 = 0) {
         if stack.is_empty() || guard > 1_000_000 { break }
         let dir = stack.pop() ?? ""
@@ -96,6 +97,7 @@ pub fn walk(root: str) -> (Vec<Found>, Vec<(str, u64)>) needs { std.sys.Fs } {
             } else if kind is .File && is_video_name(e.name) {
                 let st = try { std.sys.Fs.stat(full)? } catch { std.sys.IoError { .. } => continue }
                 found.push(Found {
+                    library,
                     rel: std.path.relative(root, full),
                     path: full,
                     name: e.name.clone(),
@@ -109,26 +111,46 @@ pub fn walk(root: str) -> (Vec<Found>, Vec<(str, u64)>) needs { std.sys.Fs } {
     (found, temps)
 }
 
-/// The scanner thread: waits for a scan request, walks the library and probes
-/// new or changed files (unchanged ones keep their earlier probe).
+/// Counts the video files directly inside `dir` (for the folder browser).
+pub fn count_videos(dir: str) -> u64 needs { std.sys.Fs } {
+    let entries = try { std.sys.Fs.list(dir)? } catch { std.sys.IoError { .. } => Vec.new<std.sys.DirEntry>() }
+    let n: u64 = 0
+    for e in entries { if !(e.kind is .Dir) && is_video_name(e.name) && !e.name.starts_with(".") { n = n + 1 } }
+    n
+}
+
+/// The scanner thread: waits for a scan request, walks every enabled library
+/// and probes new or changed files (unchanged ones keep their earlier probe).
 pub fn scanner(move st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Fs, std.sys.Process, std.tasks.Tasks } {
     loop (tick: u64 = 0) {
         if (try std.tasks.sleep(std.time.millis(400))) is .Err(_) { break }
-        let (wanted, root, known) = std.sync.Shared.with_mutex(st, { mut s =>
+        let (wanted, scope, libs, known) = std.sync.Shared.with_mutex(st, { mut s =>
             if s.scan_requested && !s.scanning {
                 s.scan_requested = false
                 s.scanning = true
                 s.scan_done = 0
                 s.scan_total = 0
                 s.scan_message = "Exploration des dossiers…"
-                (true, s.media_dir.clone(), s.videos.clone())
+                let scope = s.scan_scope.clone()
+                s.scan_scope = ""
+                let on = s.libraries.clone()
+                on.retain({ l => l.enabled && (scope == "" || is_within(scope, l.path)) })
+                (true, scope, on, s.videos.clone())
             } else {
-                (false, "", Vec.new<Video>())
+                (false, "", Vec.new<Library>(), Vec.new<Video>())
             }
         })
         if !wanted { continue(tick + 1) }
 
-        let (files, temps) = walk(root)
+        let files = Vec.new<Found>()
+        let temps = Vec.new<(str, u64)>()
+        for lib in libs {
+            std.sync.Shared.with_mutex(st, { mut s => s.scan_message = "Exploration de « ${lib.name} »…" })
+            let start = if scope == "" { lib.path.clone() } else { scope.clone() }
+            let (f, t) = walk(start, lib.path, lib.id)
+            files.append_move(move f)
+            temps.append_move(move t)
+        }
         let total = files.len()
         // Leftovers of encodes killed mid-way (container killed, power cut…):
         // delete those whose job is not about to run again.
@@ -148,11 +170,11 @@ pub fn scanner(move st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.
         for f in files {
             let cached = known.find({ v => v.path == f.path && v.size == f.size && v.mtime == f.mtime && v.probed })
             if cached is .Some(v) {
-                fresh.push(v)
+                fresh.push(Video { library: f.library, rel: f.rel.clone(), ..v })
             } else {
                 let (codec, p) = probe(f.path)
                 fresh.push(Video {
-                    path: f.path.clone(), rel: f.rel.clone(), name: f.name.clone(),
+                    library: f.library, path: f.path.clone(), rel: f.rel.clone(), name: f.name.clone(),
                     size: f.size, mtime: f.mtime, codec,
                     width: p.width, height: p.height, duration_s: p.duration_s,
                     bitrate: p.bitrate, probed: true,
@@ -165,11 +187,24 @@ pub fn scanner(move st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.
             }
         }
         std.sync.Shared.with_mutex(st, { mut s =>
+            // A library removed or disabled while we were scanning drops out now.
+            let keep = s.libraries.clone()
+            fresh.retain({ v => keep.find({ l => l.id == v.library && l.enabled }).is_some() })
+            if scope != "" {
+                // Partial scan: everything outside the folder stays as it was.
+                let outside = s.videos.clone()
+                outside.retain({ v => !is_within(v.path, scope) })
+                outside.append_move(move fresh)
+                fresh = outside
+            }
+            let found = fresh.len()
             s.videos = fresh.clone()
             s.videos_dirty = true
             s.scanning = false
             s.scan_done = total
-            s.scan_message = "$total vidéos trouvées"
+            s.scan_message = if s.libraries.is_empty() { "Aucune bibliothèque : ajoutez-en une" }
+                else if scope != "" { "$total vidéos analysées dans $scope ($found au total)" }
+                else { "$found vidéos trouvées" }
         })
         continue(tick + 1)
     }

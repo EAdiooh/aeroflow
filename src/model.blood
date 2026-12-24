@@ -1,8 +1,20 @@
 namespace aeroflow
 
-/// One video file found in the media library.
+/// A folder AeroFlow watches (managed from the UI, stored in the database).
+/// kind: films | series | autre
+@derive(std.Json, Show)
+pub struct Library {
+    id: u64,
+    name: str,
+    path: str,
+    kind: str,
+    enabled: bool,
+}
+
+/// One video file found in a library.
 @derive(std.Json, Show)
 pub struct Video {
+    library: u64,
     path: str,
     rel: str,
     name: str,
@@ -37,6 +49,10 @@ pub struct Job {
     message: str,
     output: str,
     elapsed_s: u64,
+    /// When the job ended (Unix seconds, 0 = unknown / not finished).
+    finished_at: i64 = 0,
+    /// Codec of the source file when the job was queued ("" = unknown, jobs from before 0.3).
+    src_codec: str = "",
     cancel: bool,
 }
 
@@ -51,6 +67,54 @@ pub struct Encoder {
     available: bool,
 }
 
+/// A look for the web UI: one CSS file over the shared page. Built-in themes
+/// come from the web folder, custom ones are stored in the database.
+@derive(std.Json, Show)
+pub struct Theme {
+    id: str,
+    name: str,
+    builtin: bool,
+    css: str,
+}
+
+@derive(std.Json)
+pub struct ThemeInfo {
+    id: str,
+    name: str,
+    builtin: bool,
+    size: u64,
+}
+
+@derive(std.Json)
+pub struct ThemesView {
+    themes: Vec<ThemeInfo>,
+    default: str,
+}
+
+@derive(std.Json)
+pub struct ThemeInput {
+    name: str,
+    css: str,
+}
+
+/// The `aeroflow_theme` value of a `Cookie` header ("" when absent).
+pub fn cookie_theme(header: str) -> str {
+    for part in header.split(";") {
+        let kv = part.trim()
+        if kv.starts_with("aeroflow_theme=") {
+            let v: view str = kv[15..kv.len()]
+            return v.to_owned()
+        }
+    }
+    ""
+}
+
+test "theme cookie" {
+    assert cookie_theme("a=1; aeroflow_theme=blood; b=2") == "blood"
+    assert cookie_theme("aeroflow_theme=perso-3") == "perso-3"
+    assert cookie_theme("x=y") == ""
+}
+
 /// Everything the HTTP layer and the background threads share.
 pub struct State {
     jobs: Vec<Job>,
@@ -58,11 +122,21 @@ pub struct State {
     /// The job list / library changed since they were last written to the database.
     jobs_dirty: bool,
     videos_dirty: bool,
+    libs_dirty: bool,
+    themes_dirty: bool,
+    /// Built-in themes first, then the custom ones.
+    themes: Vec<Theme>,
+    default_theme: str,
+    next_theme_n: u64,
     /// Last database error ("" when the last save worked).
     db_error: str,
+    libraries: Vec<Library>,
+    next_lib_id: u64,
     videos: Vec<Video>,
     scanning: bool,
     scan_requested: bool,
+    /// What the next scan covers: "" = every enabled library, otherwise one folder.
+    scan_scope: str,
     scan_done: u64,
     scan_total: u64,
     scan_message: str,
@@ -70,7 +144,11 @@ pub struct State {
     encoders_ready: bool,
     gpu_nvidia: bool,
     gpu_dri: bool,
-    media_dir: str,
+    /// GPU names as the drivers report them ("" when unknown).
+    gpu_nvidia_name: str,
+    gpu_dri_name: str,
+    /// The folder browser never goes above this path.
+    browse_root: str,
     data_dir: str,
     ffmpeg_version: str,
 }
@@ -80,7 +158,7 @@ pub struct State {
 
 @derive(std.Json)
 pub struct LibraryView {
-    media_dir: str,
+    libraries: Vec<Library>,
     scanning: bool,
     scan_done: u64,
     scan_total: u64,
@@ -107,11 +185,14 @@ pub struct JobsView {
 @derive(std.Json)
 pub struct InfoView {
     version: str,
-    media_dir: str,
+    browse_root: str,
     ffmpeg_version: str,
     encoders_ready: bool,
     gpu_nvidia: bool,
     gpu_dri: bool,
+    /// GPU names as the drivers report them ("" when unknown).
+    gpu_nvidia_name: str,
+    gpu_dri_name: str,
     database: str,
     db_error: str,
     encoders: Vec<Encoder>,
@@ -125,6 +206,128 @@ pub struct NewJobs {
     quality: u64,
     preset: str,
     replace: bool,
+}
+
+@derive(std.Json)
+pub struct NewLibrary {
+    name: str,
+    path: str,
+    kind: str,
+}
+
+@derive(std.Json)
+pub struct LibraryPatch {
+    name: str,
+    kind: str,
+    enabled: bool,
+}
+
+@derive(std.Json)
+pub struct BrowseRequest {
+    path: str,
+}
+
+@derive(std.Json)
+pub struct DirEntryView {
+    name: str,
+    path: str,
+}
+
+@derive(std.Json)
+pub struct BrowseView {
+    path: str,
+    parent: str,
+    root: str,
+    dirs: Vec<DirEntryView>,
+    videos_here: u64,
+}
+
+@derive(std.Json)
+pub struct ScanRequest {
+    path: str = "",
+}
+
+/// One finished conversion, placed in its library for the statistics page.
+@derive(std.Json)
+pub struct StatEntry {
+    id: u64,
+    library: u64,
+    rel: str,
+    name: str,
+    codec: str,
+    status: str,
+    in_size: u64,
+    out_size: u64,
+    finished_at: i64,
+}
+
+/// Bytes and files held by one codec.
+@derive(std.Json, Show)
+pub struct CodecShare {
+    codec: str,
+    bytes: u64,
+    files: u64,
+}
+
+/// Adds `bytes` (one file) to `codec`'s share.
+pub fn add_share(mut shares: Vec<CodecShare>, codec: str, bytes: u64) {
+    let name = if codec == "" { "?" } else { codec.clone() }
+    for s in mut shares {
+        if s.codec == name {
+            s.bytes = s.bytes + bytes
+            s.files = s.files + 1
+            return
+        }
+    }
+    shares.push(CodecShare { codec: name, bytes, files: 1 })
+}
+
+@derive(std.Json)
+pub struct StatsView {
+    libraries: Vec<Library>,
+    entries: Vec<StatEntry>,
+    /// The library by codec today, and as it was before AeroFlow's conversions.
+    codecs_now: Vec<CodecShare>,
+    codecs_before: Vec<CodecShare>,
+}
+
+/// The library as it was before the finished conversions: converted outputs
+/// are taken out and the originals they replaced are put back.
+pub fn codec_shares(videos: Vec<Video>, jobs: Vec<Job>) -> (Vec<CodecShare>, Vec<CodecShare>) {
+    let now = Vec.new<CodecShare>()
+    let before = Vec.new<CodecShare>()
+    for v in videos {
+        add_share(mut now, v.codec, v.size)
+        let made = jobs.find({ j => j.status == "done" && j.output == v.path })
+        if made.is_none() { add_share(mut before, v.codec, v.size) }
+    }
+    for j in jobs {
+        if j.status == "done" && j.replace {
+            let still_listed = videos.find({ v => v.path == j.output }).is_some()
+            if still_listed { add_share(mut before, j.src_codec, j.in_size) }
+        }
+    }
+    (now, before)
+}
+
+test "codec shares rebuild the library before conversion" {
+    let vids: Vec<Video> = [
+        Video { library: 1, path: "/m/a.mkv", rel: "a.mkv", name: "a.mkv", size: 30, mtime: 0, codec: "hevc", width: 0, height: 0, duration_s: 0.0, bitrate: 0, probed: true },
+        Video { library: 1, path: "/m/b.mp4", rel: "b.mp4", name: "b.mp4", size: 100, mtime: 0, codec: "h264", width: 0, height: 0, duration_s: 0.0, bitrate: 0, probed: true },
+        Video { library: 1, path: "/m/b.x265.mkv", rel: "b.x265.mkv", name: "b.x265.mkv", size: 40, mtime: 0, codec: "hevc", width: 0, height: 0, duration_s: 0.0, bitrate: 0, probed: true },
+    ]
+    let base = Job { id: 1, path: "/m/a.mp4", name: "a.mp4", codec: "hevc", encoder: "", quality: 23, preset: "", replace: true,
+        status: "done", progress: 100.0, speed: "", in_size: 90, out_size: 30, duration_s: 0.0, message: "", output: "/m/a.mkv",
+        elapsed_s: 0, src_codec: "h264", cancel: false }
+    let copy = Job { id: 2, path: "/m/b.mp4", name: "b.mp4", replace: false, in_size: 100, out_size: 40, output: "/m/b.x265.mkv", ..base.clone() }
+    let js: Vec<Job> = [base, copy]
+    let (now, before) = codec_shares(vids, js)
+    assert now.len() == 2
+    assert (now.find({ s => s.codec == "hevc" }) ?? CodecShare { codec: "", bytes: 0, files: 0 }).bytes == 70
+    assert before.len() == 1
+    assert before[0].codec == "h264"
+    assert before[0].bytes == 190
+    assert before[0].files == 2
 }
 
 @derive(std.Json)
@@ -180,6 +383,49 @@ pub fn to_f64(s: str) -> f64 {
 
 pub fn to_u64(s: str) -> u64 {
     std.num.parse_u64(s.trim()) ?? 0
+}
+
+/// `p` cleaned up (no trailing slash, no `.`/`..`), always absolute.
+pub fn clean_path(p: str) -> str {
+    let t = p.trim()
+    let abs = if t.starts_with("/") { t } else { "/$t" }
+    let n = std.path.normalize(abs)
+    if n.len() > 1 && n.ends_with("/") {
+        let v: view str = n[0..n.len() - 1]
+        v.to_owned()
+    } else { n }
+}
+
+/// Whether `p` is `root` itself or somewhere below it.
+pub fn is_within(p: str, root: str) -> bool {
+    if root == "/" { return p.starts_with("/") }
+    p == root || p.starts_with("$root/")
+}
+
+/// Asks for a scan of `scope` ("" = everything). Two different folders
+/// requested before the scanner starts become one full scan.
+pub fn request_scan(mut s: State, scope: str) {
+    if s.scan_requested && s.scan_scope != scope {
+        s.scan_scope = ""
+    } else {
+        s.scan_scope = scope.clone()
+    }
+    s.scan_requested = true
+}
+
+pub fn valid_kind(k: str) -> str {
+    if k == "films" || k == "series" { k.clone() } else { "autre" }
+}
+
+test "paths" {
+    assert clean_path("/data/media/movies/") == "/data/media/movies"
+    assert clean_path("data/../data/tv") == "/data/tv"
+    assert clean_path("/") == "/"
+    assert is_within("/data/tv", "/data")
+    assert !is_within("/database", "/data")
+    assert is_within("/anything", "/")
+    assert valid_kind("films") == "films"
+    assert valid_kind("x") == "autre"
 }
 
 test "text helpers" {

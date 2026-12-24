@@ -45,15 +45,17 @@ RUN sed -i 's/^Components: main restricted$/Components: main restricted universe
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/aeroflow /app/aeroflow
 COPY web /app/web
+COPY docker/entrypoint.sh /app/entrypoint.sh
 ENV AEROFLOW_PORT=8080 \
-    AEROFLOW_MEDIA_DIR=/media \
+    AEROFLOW_BROWSE_ROOT=/data \
     AEROFLOW_DATA_DIR=/config \
+    PUID=1000 PGID=1000 UMASK=002 \
     AEROFLOW_WEB_DIR=/app/web \
     NVIDIA_VISIBLE_DEVICES=all \
     NVIDIA_DRIVER_CAPABILITIES=compute,video,utility
-VOLUME ["/media", "/config"]
+VOLUME ["/data", "/config"]
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
     CMD curl -fsS "http://127.0.0.1:${AEROFLOW_PORT}/healthz" || exit 1
-ENTRYPOINT ["/usr/bin/tini", "--"]
+ENTRYPOINT ["/usr/bin/tini", "--", "/app/entrypoint.sh"]
 CMD ["/app/aeroflow"]

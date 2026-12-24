@@ -4,358 +4,437 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AeroFlow</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='35%25' cy='30%25' r='70%25'%3E%3Cstop offset='0' stop-color='%23e9fbff'/%3E%3Cstop offset='.45' stop-color='%2346c3f0'/%3E%3Cstop offset='1' stop-color='%23067fb8'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='29' fill='url(%23g)'/%3E%3Cpath d='M20 38c6-14 18-14 24-4' stroke='%23fff' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<style>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='29' fill='%230b8fd6'/%3E%3Cpath d='M20 38c6-14 18-14 24-4' stroke='%23fff' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<!--
+  Base styles: structure plus a neutral look driven by the variables below.
+  A theme is one CSS file loaded after this block (/theme.css). The simplest
+  theme only redefines these variables; a full one restyles every class.
+-->
+<style id="base-css">
 :root{
-  --sky-1:#bfeaff; --sky-2:#7fd0f5; --sky-3:#2fa7e0;
-  --grass-1:#b7f07a; --grass-2:#5cc23a; --grass-3:#2f8f2a;
-  --ink:#0d3a55; --ink-soft:#3d6b86; --ink-faint:#7aa0b6;
-  --glass:rgba(255,255,255,.55); --glass-strong:rgba(255,255,255,.78);
-  --glass-edge:rgba(255,255,255,.9); --shadow:0 10px 30px rgba(8,70,110,.22);
-  --aqua-1:#e6f9ff; --aqua-2:#5fd0ff; --aqua-3:#0b8fd6; --aqua-4:#06639a;
-  --leaf-1:#effde0; --leaf-2:#8be05a; --leaf-3:#3aa02a;
-  --amber:#f6a623; --rose:#e2475e; --radius:18px;
+  --bg:#f4f6f8; --bg-image:none; --fg:#1b2733; --muted:#5b6b7a; --faint:#93a1ad;
+  --accent:#2f6fde; --accent-fg:#fff; --ok:#2e8b3d; --warn:#c98a0d; --danger:#d13b4b;
+  --card-bg:#fff; --card-border:#dde3e9; --rule:#e6ebef; --radius:12px; --shadow:0 2px 10px rgba(0,0,0,.06);
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --font-title:var(--font); --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --chart-line:var(--accent); --chart-area:color-mix(in srgb,var(--accent) 18%,transparent);
+  --pie-h264:#e0912b; --pie-other:#d13b4b; --pie-unknown:#b9c2ca; --pie-hevc:#2f6fde; --pie-av1:#2e8b3d; --pie-av2:#8a5cd6;
+  --pie-left:#9cc3f5; --pie-saved:#2e8b3d; --pie-track:#eef1f4;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html,body{margin:0;min-height:100%;max-width:100%}
-body{
-  font-family:"Segoe UI","Frutiger","Frutiger Linotype","Myriad Pro","Helvetica Neue",Arial,sans-serif;
-  color:var(--ink); font-size:14px;
-  background:
-    radial-gradient(1200px 500px at 15% -10%, rgba(255,255,255,.9), transparent 60%),
-    radial-gradient(900px 400px at 95% 5%, rgba(255,255,255,.55), transparent 60%),
-    linear-gradient(180deg, var(--sky-1) 0%, var(--sky-2) 38%, var(--sky-3) 62%, #46b9e6 70%, var(--grass-1) 71%, var(--grass-2) 84%, var(--grass-3) 100%);
-  background-attachment:fixed;
-  overflow-x:hidden;
-}
-/* rolling hills + sun glow */
-body::before{
-  content:""; position:fixed; inset:auto -10% -18% -10%; height:48vh; z-index:-2;
-  background:
-    radial-gradient(60% 70% at 25% 100%, #8fe060 0 60%, transparent 61%),
-    radial-gradient(70% 80% at 80% 105%, #6fd046 0 60%, transparent 61%),
-    radial-gradient(90% 60% at 50% 120%, #4fb236 0 70%, transparent 71%);
-  filter:saturate(1.1);
-}
-body::after{
-  content:""; position:fixed; z-index:-1; width:520px; height:520px; left:-120px; top:-160px;
-  background:radial-gradient(circle, rgba(255,255,255,.95) 0, rgba(255,255,255,.35) 30%, transparent 65%);
-  pointer-events:none;
-}
-.bubbles{position:fixed; inset:0; z-index:-1; pointer-events:none; overflow:hidden}
-.bubble{
-  position:absolute; bottom:-120px; border-radius:50%;
-  background:radial-gradient(circle at 30% 28%, rgba(255,255,255,.95) 0 8%, rgba(255,255,255,.35) 18%, rgba(160,230,255,.18) 50%, rgba(255,255,255,.45) 72%, rgba(255,255,255,.08) 74%);
-  box-shadow: inset 0 0 12px rgba(255,255,255,.6), 0 4px 18px rgba(0,90,140,.12);
-  animation:rise linear infinite;
-}
-@keyframes rise{ to{ transform:translateY(-120vh) translateX(40px); } }
-@media (prefers-reduced-motion: reduce){ .bubble{animation:none; display:none} }
-
-.wrap{max-width:1380px; margin:0 auto; padding:18px 16px 40px}
-
-/* ---------- glass ---------- */
-.glass{
-  background:linear-gradient(180deg, rgba(255,255,255,.78), rgba(255,255,255,.48));
-  border:1px solid var(--glass-edge); border-radius:var(--radius);
-  box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.95), inset 0 -10px 30px rgba(120,200,240,.18);
-  backdrop-filter:blur(14px) saturate(1.3); -webkit-backdrop-filter:blur(14px) saturate(1.3);
-  position:relative;
-}
-.glass::before{ /* top gloss */
-  content:""; position:absolute; left:1px; right:1px; top:1px; height:46%; border-radius:var(--radius) var(--radius) 40% 40% / var(--radius) var(--radius) 18px 18px;
-  background:linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,0)); pointer-events:none;
-}
-.glass > *{position:relative}
-
-/* ---------- header ---------- */
-header.top{display:flex; align-items:center; gap:16px; padding:14px 20px; margin-bottom:16px; flex-wrap:wrap}
-.orb{
-  width:54px; height:54px; border-radius:50%; flex:none; position:relative;
-  background:radial-gradient(circle at 35% 28%, #fff 0 10%, #9be7ff 26%, #22aee8 58%, #06639a 100%);
-  box-shadow:0 6px 16px rgba(6,99,154,.45), inset 0 -6px 12px rgba(0,60,110,.35);
-}
-.orb::after{content:""; position:absolute; left:10px; top:5px; width:32px; height:18px; border-radius:50%; background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,0))}
-.orb svg{position:absolute; inset:0; margin:auto}
-.brand h1{margin:0; font-size:26px; font-weight:600; letter-spacing:.3px;
-  background:linear-gradient(180deg,#0b6fa8,#063e63); -webkit-background-clip:text; background-clip:text; color:transparent;
-  text-shadow:0 1px 0 rgba(255,255,255,.6)}
-.brand{min-width:0; flex:1 1 220px}
-.brand p{margin:2px 0 0; color:var(--ink-soft); font-size:13px}
-.chips{margin-left:auto; display:flex; gap:8px; flex-wrap:wrap}
-.chip{
-  display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; font-size:12px; font-weight:600;
-  background:linear-gradient(180deg,#fff,#e3f4fc); border:1px solid #bfe3f5; color:var(--ink-soft);
-  box-shadow:inset 0 1px 0 #fff, 0 2px 6px rgba(0,80,130,.12);
-}
-.dot{width:9px; height:9px; border-radius:50%; background:#b8c7cf; box-shadow:inset 0 1px 1px rgba(255,255,255,.8)}
-.chip.on .dot{background:radial-gradient(circle at 35% 30%,#eaffd6,#5bd12d 60%,#2f8f1c)}
-.chip.on{color:#1f6d1a; border-color:#a8e08a}
-.chip.wait .dot{background:radial-gradient(circle at 35% 30%,#fff5d6,#f6c445 60%,#c98a0d); animation:pulse 1.2s ease-in-out infinite}
-@keyframes pulse{50%{opacity:.4}}
-
-/* ---------- stats ---------- */
-.stats{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; margin-bottom:16px}
-.stat{padding:14px 18px}
-.stat .k{font-size:12px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.6px}
-.stat .v{font-size:26px; font-weight:600; margin-top:4px; color:#0a5a8a}
-.stat .s{font-size:12px; color:var(--ink-faint); margin-top:2px}
-.stat.green .v{color:#2c8a1f}
-
-/* ---------- layout ---------- */
-.main{display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:16px; align-items:start}
-.panel{padding:16px 18px}
-.panel h2{margin:0 0 12px; font-size:17px; font-weight:600; color:#0a4f7a; display:flex; align-items:center; gap:10px}
-.panel h2 .count{font-size:12px; font-weight:600; color:var(--ink-soft); background:rgba(255,255,255,.7); border:1px solid #cde9f6; padding:2px 9px; border-radius:999px}
-.side{display:flex; flex-direction:column; gap:16px; position:sticky; top:12px}
-
-/* ---------- controls ---------- */
-.toolbar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px}
-input[type=search], select{
-  font:inherit; color:var(--ink); padding:8px 12px; border-radius:999px; border:1px solid #b6dcef;
-  background:linear-gradient(180deg,#f3fbff,#fff); box-shadow:inset 0 2px 4px rgba(0,70,120,.12);
-  outline:none;
-}
-input[type=search]{flex:1; min-width:160px}
-input[type=search]:focus, select:focus{border-color:#4cbcf0; box-shadow:inset 0 2px 4px rgba(0,70,120,.12), 0 0 0 3px rgba(76,188,240,.3)}
-.btn{
-  font:inherit; font-weight:600; cursor:pointer; border-radius:999px; padding:8px 16px; border:1px solid #0a7fc0;
-  color:#fff; text-shadow:0 -1px 0 rgba(0,50,90,.45);
-  background:linear-gradient(180deg,#bdeeff 0%,#5fd0ff 45%,#139ae0 50%,#0b8fd6 75%,#2ab4f0 100%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.8), 0 3px 8px rgba(0,90,150,.3);
-  transition:filter .15s, transform .05s;
-  display:inline-flex; align-items:center; gap:6px; white-space:nowrap;
-}
-.btn:hover{filter:brightness(1.08) saturate(1.1)}
-.btn:active{transform:translateY(1px)}
-.btn:disabled{filter:grayscale(.8) opacity(.55); cursor:not-allowed}
-.btn.leaf{border-color:#3a9a22; text-shadow:0 -1px 0 rgba(20,70,10,.45);
-  background:linear-gradient(180deg,#e2ffc8 0%,#9de86a 45%,#58c02f 50%,#46ad22 75%,#76d64a 100%)}
-.btn.ghost{color:var(--ink); text-shadow:0 1px 0 #fff; border-color:#b6dcef;
-  background:linear-gradient(180deg,#ffffff 0%,#f0f9fe 48%,#dcf0fa 52%,#eaf7fd 100%)}
-.btn.small{padding:4px 11px; font-size:12px}
-.btn.rose{border-color:#c23048; background:linear-gradient(180deg,#ffd6de 0%,#f37a8f 45%,#e2475e 50%,#d43a52 75%,#ee6a80 100%)}
-.btn.big{width:100%; justify-content:center; padding:12px 16px; font-size:15px}
-
-.seg{display:flex; padding:3px; border-radius:999px; background:linear-gradient(180deg,#e2f3fb,#fff); border:1px solid #b6dcef; box-shadow:inset 0 2px 4px rgba(0,70,120,.12)}
-.seg button{flex:1; font:inherit; font-weight:600; font-size:13px; border:0; background:transparent; color:var(--ink-soft); padding:7px 8px; border-radius:999px; cursor:pointer}
-.seg button.on{color:#fff; text-shadow:0 -1px 0 rgba(0,50,90,.4); background:linear-gradient(180deg,#bdeeff 0%,#5fd0ff 45%,#139ae0 50%,#0b8fd6 75%,#2ab4f0 100%); box-shadow:inset 0 1px 0 rgba(255,255,255,.8), 0 2px 5px rgba(0,90,150,.3)}
-.seg button:disabled{opacity:.4; cursor:not-allowed}
+html,body{margin:0; max-width:100%}
+body{background:var(--bg); background-image:var(--bg-image); background-attachment:fixed; color:var(--fg); font:14px/1.55 var(--font); overflow-x:hidden}
+a{color:var(--accent)}
+.decor{display:none}
+.page{max-width:1380px; margin:0 auto; padding:16px 16px 40px; position:relative; z-index:1}
+/* header */
+.top{display:flex; align-items:center; gap:16px; flex-wrap:wrap; padding:12px 0 16px}
+.brand{display:flex; align-items:center; gap:12px; min-width:0; flex:1 1 260px}
+.logo{width:40px; height:40px; border-radius:50%; background:var(--accent); flex:none}
+.title{margin:0; font:600 24px/1.1 var(--font-title)}
+.subtitle{margin:2px 0 0; color:var(--muted); font-size:13px}
+.tagline,.alpha{display:none}
+.views{display:flex; gap:4px}
+.views a{padding:6px 12px; border-radius:999px; color:var(--muted); text-decoration:none; font-weight:600; font-size:13px}
+.views a.on{background:var(--accent); color:var(--accent-fg)}
+.status{display:flex; gap:6px; flex-wrap:wrap}
+.chip{display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; padding:3px 10px; border-radius:999px; border:1px solid var(--card-border); color:var(--faint); background:var(--card-bg)}
+.chip::before{content:""; width:8px; height:8px; border-radius:50%; background:currentColor; opacity:.5}
+.chip.on{color:var(--ok)} .chip.on::before{opacity:1}
+.chip.wait{color:var(--warn)} .chip.err{color:var(--danger)}
+/* layout */
+.kpis{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:16px}
+.kpi{background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius); padding:12px 16px; box-shadow:var(--shadow); min-width:0}
+.kpi .k{font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px}
+.kpi .v{font-size:24px; font-weight:600; font-variant-numeric:tabular-nums}
+.kpi .v.good{color:var(--ok)}
+.kpi .s{font-size:12px; color:var(--faint); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.layout{display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:16px; align-items:start}
+.col-main,.col-side{display:flex; flex-direction:column; gap:16px; min-width:0}
+.card{background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--radius); box-shadow:var(--shadow); padding:16px; min-width:0; margin-bottom:16px}
+.col-main .card,.col-side .card{margin-bottom:0}
+.card-head{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px}
+.card-head h2{margin:0; font:600 17px var(--font-title)}
+.card-desc{display:none; margin:0; color:var(--muted); font-size:13px}
+.card-tools{margin-left:auto; display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.count{font-size:12px; color:var(--muted); border:1px solid var(--card-border); padding:1px 8px; border-radius:999px}
+/* controls */
+.btn{font:inherit; font-weight:600; cursor:pointer; border-radius:999px; padding:7px 14px; border:1px solid var(--accent); background:var(--accent); color:var(--accent-fg); white-space:nowrap; display:inline-flex; align-items:center; gap:6px}
+.btn:hover{filter:brightness(1.07)}
+.btn:disabled{opacity:.45; cursor:not-allowed; filter:grayscale(.6)}
+.btn.ghost{background:transparent; color:var(--fg); border-color:var(--card-border)}
+.btn.danger{background:var(--danger); border-color:var(--danger); color:#fff}
+.btn.good{background:var(--ok); border-color:var(--ok); color:#fff}
+.btn.small{padding:3px 10px; font-size:12px}
+.btn.cta{width:100%; justify-content:center; padding:11px 16px; font-size:15px}
+input[type=search],input[type=text],select,textarea{font:inherit; color:var(--fg); background:var(--card-bg); border:1px solid var(--card-border); border-radius:8px; padding:7px 10px; outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+.tabs{display:flex; gap:4px; flex-wrap:wrap; margin-bottom:10px}
+.tab{font:inherit; font-size:13px; font-weight:600; border:1px solid var(--card-border); background:transparent; color:var(--muted); padding:5px 12px; border-radius:999px; cursor:pointer; white-space:nowrap}
+.tab.on{background:var(--accent); border-color:var(--accent); color:var(--accent-fg)}
+.tab:disabled{opacity:.4; cursor:not-allowed}
+.tab .n{opacity:.7; font-weight:400; margin-left:4px}
+.toolbar{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px}
+.toolbar .grow{flex:1; min-width:160px}
+.toolbar input[type=search]{width:100%}
 .field{margin-bottom:14px}
-.field label.t{display:block; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:6px; text-transform:uppercase; letter-spacing:.5px}
-.field .hint{font-size:12px; color:var(--ink-faint); margin-top:5px; line-height:1.4}
-.field select{width:100%; border-radius:12px}
-input[type=range]{width:100%; accent-color:#139ae0}
-.check{display:flex; gap:8px; align-items:flex-start; cursor:pointer; line-height:1.35}
-.check input{margin-top:2px; accent-color:#139ae0; width:16px; height:16px}
-
-/* ---------- table ---------- */
-.tablewrap{max-height:62vh; overflow:auto; border-radius:12px; background:rgba(255,255,255,.55); border:1px solid #d3edf9}
-table{width:100%; border-collapse:collapse}
-thead th{
-  position:sticky; top:0; z-index:1; text-align:left; font-size:12px; font-weight:600; color:#0a4f7a; padding:9px 10px;
-  background:linear-gradient(180deg,#ffffff,#e4f4fc 50%,#d4eefa 51%,#e8f6fd); border-bottom:1px solid #b9def0; cursor:pointer; user-select:none; white-space:nowrap
-}
-tbody td{padding:8px 10px; border-bottom:1px solid rgba(160,210,235,.45); vertical-align:middle}
-tbody tr:hover{background:rgba(190,235,255,.35)}
-tbody tr.sel{background:linear-gradient(90deg,rgba(95,208,255,.28),rgba(95,208,255,.1))}
-td.name{max-width:420px}
-td.name .n{font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-td.name .p{font-size:11px; color:var(--ink-faint); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-td.num{text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums}
-.sizebar{height:5px; border-radius:3px; background:rgba(0,110,170,.1); margin-top:4px; overflow:hidden}
-.sizebar i{display:block; height:100%; border-radius:3px; background:linear-gradient(90deg,#5fd0ff,#0b8fd6)}
-.badge{display:inline-block; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; letter-spacing:.3px; border:1px solid; white-space:nowrap}
-.b-old{color:#9a5a00; background:linear-gradient(180deg,#fff6e0,#ffe6b0); border-color:#f2c46a}
-.b-hevc{color:#0a5f95; background:linear-gradient(180deg,#eefaff,#cdeefc); border-color:#8fd2f2}
-.b-av1{color:#2a7a17; background:linear-gradient(180deg,#f2ffe9,#d2f5bd); border-color:#9edb7f}
-.b-unk{color:#6a7f8c; background:#f1f5f7; border-color:#d3dde3}
-.save{color:#2c8a1f; font-weight:600}
-.empty{padding:40px 20px; text-align:center; color:var(--ink-soft)}
-.empty .big{font-size:40px}
-
-/* ---------- scan progress & jobs ---------- */
-.bar{height:14px; border-radius:999px; background:linear-gradient(180deg,#d9eef8,#fff); border:1px solid #b6dcef; box-shadow:inset 0 2px 3px rgba(0,70,120,.15); overflow:hidden}
-.bar > i{display:block; height:100%; border-radius:999px; transition:width .6s ease;
-  background:linear-gradient(180deg,#d4f6ff 0%,#6fd6ff 40%,#18a4e6 55%,#0d8fd4 80%,#3cc0f5 100%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.9); position:relative; overflow:hidden}
-.bar > i::after{content:""; position:absolute; inset:0; background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent); transform:translateX(-100%); animation:shine 1.8s infinite}
-.bar.leaf > i{background:linear-gradient(180deg,#eaffd8 0%,#a4ea74 40%,#55bd2c 55%,#45a822 80%,#7ad84c 100%)}
-@keyframes shine{to{transform:translateX(100%)}}
-.scanline{display:flex; align-items:center; gap:10px; margin-bottom:12px; font-size:13px; color:var(--ink-soft)}
+.field > .k{display:flex; justify-content:space-between; gap:8px; font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; margin-bottom:6px}
+.field > .k b{color:var(--fg); text-transform:none; letter-spacing:0}
+.field select{width:100%}
+.hint{color:var(--muted); font-size:12.5px}
+.hint b{color:var(--fg)}
+.save{color:var(--ok); font-weight:600}
+input[type=range]{width:100%; accent-color:var(--accent)}
+input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px; cursor:pointer}
+.hw{display:inline-block; margin-left:6px; font-size:10px; font-weight:700; letter-spacing:.4px; padding:0 5px; border-radius:4px; border:1px solid currentColor; vertical-align:1px; opacity:.85}
+.hw.gpu{color:var(--ok)} .hw.cpu{color:var(--warn)} .tab.on .hw{color:inherit}
+.hwinfo{font-size:12.5px; line-height:1.45; padding:8px 10px; border-radius:8px; margin:-4px 0 14px; border:1px solid var(--card-border); color:var(--muted)}
+.hwinfo b{color:var(--fg)}
+.hwinfo.gpu{border-color:color-mix(in srgb,var(--ok) 45%,transparent); background:color-mix(in srgb,var(--ok) 8%,transparent)}
+.hwinfo.warn{border-color:color-mix(in srgb,var(--warn) 55%,transparent); background:color-mix(in srgb,var(--warn) 10%,transparent); color:var(--fg)}
+.hwinfo.warn::before{content:"⚠ "; color:var(--warn); font-weight:700}
+.check{display:flex; gap:8px; align-items:flex-start; cursor:pointer}
+/* bars */
+.bar{height:10px; border-radius:999px; background:var(--rule); overflow:hidden}
+.bar > i{display:block; height:100%; background:var(--accent); border-radius:inherit; transition:width .6s}
+.bar.done > i{background:var(--ok)}
+.sizebar{height:5px; border-radius:3px; background:var(--rule); overflow:hidden; margin-top:4px; min-width:70px}
+.sizebar > i{display:block; height:100%; background:var(--accent)}
+.scanline{display:flex; align-items:center; gap:10px; margin-bottom:10px; font-size:13px; color:var(--muted)}
 .scanline .bar{flex:1}
-
-.jobs{display:flex; flex-direction:column; gap:10px; max-height:52vh; overflow:auto; padding-right:2px}
-.job{padding:10px 12px; border-radius:14px; background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(240,250,255,.7)); border:1px solid #cfeaf7; box-shadow:0 2px 8px rgba(0,80,130,.08)}
-.job .row{display:flex; align-items:center; gap:8px}
-.job .title{font-weight:600; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.job .meta{font-size:12px; color:var(--ink-soft); margin-top:6px; display:flex; gap:10px; flex-wrap:wrap}
-.job .msg{font-size:12px; color:var(--ink-faint); margin-top:4px; word-break:break-word}
-.job.failed{border-color:#f3b8c2; background:linear-gradient(180deg,#fff,#fff1f3)}
-.job.failed .msg{color:#b8304a}
-.st{font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; border:1px solid}
-.st-queued{color:#5a7686; border-color:#cbdbe3; background:#f4f8fa}
-.st-running{color:#0a6fa8; border-color:#8fd2f2; background:#e6f7ff}
-.st-done{color:#2a7a17; border-color:#9edb7f; background:#effce6}
-.st-skipped{color:#8a6a00; border-color:#ecd58a; background:#fffbe9}
-.st-failed{color:#b8304a; border-color:#f3b8c2; background:#fff0f2}
-.st-cancelled{color:#6a7f8c; border-color:#d3dde3; background:#f1f5f7}
-.selinfo{font-size:13px; color:var(--ink-soft); margin:10px 0; text-align:center}
-.selinfo b{color:#0a5a8a}
-.toast{position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(20px); opacity:0; transition:.3s; padding:10px 18px; z-index:10; font-weight:600}
-.toast.show{opacity:1; transform:translateX(-50%)}
-footer{margin-top:18px; text-align:center; font-size:12px; color:rgba(255,255,255,.95); text-shadow:0 1px 2px rgba(0,60,20,.5)}
-
-@media (max-width:1100px){ .main{grid-template-columns:minmax(0,1fr)} .side{position:static} .stats{grid-template-columns:repeat(2,minmax(0,1fr))} }
-@media (max-width:640px){
-  .wrap{padding:12px 16px 30px} .chips{margin-left:0} .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .stat .v{font-size:20px} .hide-sm{display:none}
-  td.name{max-width:170px}
-}
+/* tables */
+.tablewrap{max-height:62vh; overflow:auto; border:1px solid var(--rule); border-radius:8px}
+table{width:100%; border-collapse:collapse; font-size:13px}
+thead th{position:sticky; top:0; z-index:1; background:var(--card-bg); text-align:left; font-weight:600; color:var(--muted); padding:8px 10px; border-bottom:1px solid var(--card-border); white-space:nowrap; cursor:pointer; user-select:none}
+thead th.sorted{color:var(--accent)}
+thead th.r{text-align:right}
+tbody td{padding:8px 10px; border-bottom:1px solid var(--rule); vertical-align:middle}
+td.r{text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums}
+td.dim,.dim{color:var(--faint)}
+.vids tbody tr{cursor:pointer}
+.vids tbody tr:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.vids tbody tr.sel{background:color-mix(in srgb,var(--accent) 13%,transparent)}
+td.name{max-width:320px}
+td.name .n{font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+td.name .p{font-size:11.5px; color:var(--faint); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.tag{display:inline-block; font-size:11px; font-weight:700; padding:1px 7px; border-radius:999px; border:1px solid; white-space:nowrap; text-transform:uppercase}
+.tag.old{color:var(--warn)} .tag.new{color:var(--accent)} .tag.unk{color:var(--faint)}
+.empty{padding:32px 12px; text-align:center; color:var(--muted)}
+/* libraries & browser */
+.libs{display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; margin-bottom:10px}
+.lib{border:1px solid var(--card-border); border-radius:10px; padding:10px 12px; min-width:0}
+.lib.off{opacity:.55}
+.lib-head{display:flex; gap:8px; align-items:center}
+.lib-head b{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.kind{font-size:10.5px; font-weight:700; text-transform:uppercase; color:var(--muted); border:1px solid var(--card-border); border-radius:999px; padding:0 7px}
+.lib-path{font-size:11.5px; color:var(--faint); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.lib-stat{font-size:12px; color:var(--muted); margin-top:3px}
+.lib-acts{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px}
+.browser{border:1px solid var(--card-border); border-radius:10px; padding:12px; margin-top:8px}
+.crumbs{font-size:12.5px; color:var(--muted); word-break:break-all; margin-bottom:8px}
+.crumbs button{background:none; border:0; padding:0 1px; font:inherit; font-weight:600; color:var(--accent); cursor:pointer}
+.dirs{max-height:240px; overflow:auto; border:1px solid var(--rule); border-radius:8px; margin-bottom:10px}
+.dirs button{display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--rule); padding:7px 10px; font:inherit; color:var(--fg); cursor:pointer}
+.dirs button::before{content:"▸ "; color:var(--faint)}
+.dirs button.up::before{content:"↑ "}
+.dirs button:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.addrow{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+.addrow input[type=text]{flex:1; min-width:150px}
+/* jobs */
+.jobs{display:flex; flex-direction:column; gap:8px; max-height:60vh; overflow:auto}
+.job{border:1px solid var(--card-border); border-radius:10px; padding:10px 12px}
+.job-head{display:flex; align-items:center; gap:8px}
+.job-id{color:var(--faint); font-size:12px}
+.job-title{flex:1; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.job .bar{margin-top:8px}
+.job-meta{display:flex; gap:10px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-top:6px}
+.job-meta .hi{color:var(--fg)}
+.job-msg{font-size:12px; color:var(--faint); margin-top:3px; word-break:break-word}
+.job.s-failed .job-msg{color:var(--danger)}
+.job-acts{display:flex; gap:6px; margin-top:6px}
+.st{font-size:11px; font-weight:700; padding:1px 8px; border-radius:999px; border:1px solid currentColor; white-space:nowrap}
+.st-queued{color:var(--muted)} .st-running{color:var(--accent)} .st-done{color:var(--ok)}
+.st-skipped{color:var(--warn)} .st-failed{color:var(--danger)} .st-cancelled{color:var(--faint)}
+/* stats */
+#chart svg{width:100%; height:auto; display:block}
+#chart .gl{stroke:var(--rule)} #chart .ax{fill:var(--faint); font:11px var(--font)}
+#chart .area{fill:var(--chart-area)} #chart .line{stroke:var(--chart-line); stroke-width:2}
+#chart .dot{fill:var(--card-bg); stroke:var(--chart-line); stroke-width:1.5}
+.pies{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px}
+.pie{margin:0; min-width:0}
+.pie .k{font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; text-align:center; margin-bottom:6px}
+.pie svg{width:100%; max-width:200px; display:block; margin:0 auto}
+.pie .pie-track{stroke:var(--pie-track)}
+.pie svg:hover .seg{opacity:.55} .pie svg .seg:hover{opacity:1}
+.pie .pie-c{fill:var(--fg); font:700 17px var(--font)} .pie .pie-s{fill:var(--muted); font:11px var(--font)}
+.pie-empty{color:var(--faint); text-align:center; padding:50px 0}
+.legend{list-style:none; margin:10px 0 0; padding:0; font-size:12.5px}
+.legend li{display:grid; grid-template-columns:12px 1fr auto 40px; gap:8px; align-items:center; padding:3px 0}
+.legend i{width:10px; height:10px; border-radius:50%; display:block}
+.legend span{color:var(--muted)} .legend em{font-style:normal; color:var(--faint); text-align:right}
+.tree tr.tf{cursor:pointer} .tree tr.tf td:first-child{font-weight:600}
+.tree tr.root td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.tree tr.tl td:first-child{color:var(--muted)}
+.tree .tw{display:inline-block; width:14px; color:var(--accent)}
+.scan-dir{font-size:11px; margin-left:8px; opacity:0; background:none; border:0; color:var(--accent); cursor:pointer; text-decoration:underline; font-family:inherit}
+.tree tr.tf:hover .scan-dir{opacity:1}
+@media (hover:none){ .scan-dir{opacity:1} }
+/* theme menu & manager */
+.theme-wrap{position:relative}
+.theme-menu{position:absolute; right:0; top:calc(100% + 6px); z-index:30; min-width:230px; background:var(--card-bg); color:var(--fg); border:1px solid var(--card-border); border-radius:var(--radius); box-shadow:0 10px 30px rgba(0,0,0,.18); padding:6px}
+.theme-menu button{display:flex; align-items:center; gap:8px; width:100%; text-align:left; background:none; border:0; padding:8px 10px; border-radius:8px; font:inherit; color:inherit; cursor:pointer}
+.theme-menu button:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.theme-menu button.cur::after{content:"✓"; margin-left:auto; color:var(--accent); font-weight:700}
+.theme-menu .sep{height:1px; background:var(--rule); margin:4px 2px}
+.theme-menu .tag-perso{font-size:10px; color:var(--faint)}
+.modal{position:fixed; inset:0; z-index:40; background:rgba(0,0,0,.45); display:flex; align-items:flex-start; justify-content:center; padding:5vh 16px; overflow:auto}
+.modal-box{background:var(--card-bg); color:var(--fg); border:1px solid var(--card-border); border-radius:var(--radius); box-shadow:0 20px 60px rgba(0,0,0,.35); width:min(900px,100%); padding:18px}
+.modal-box h3{margin:0 0 12px; font:600 18px var(--font-title); display:flex; align-items:center; gap:10px}
+.modal-box h3 .btn{margin-left:auto}
+.tlist{display:flex; flex-direction:column; gap:6px; margin-bottom:14px}
+.titem{display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 10px; border:1px solid var(--rule); border-radius:8px}
+.titem b{flex:1; min-width:140px}
+.editor textarea{width:100%; min-height:320px; font:12.5px/1.5 var(--mono); resize:vertical; tab-size:2}
+.editor .row{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px}
+.editor .row input[type=text]{flex:1; min-width:180px}
+.toast{position:fixed; left:50%; bottom:22px; transform:translate(-50%,16px); opacity:0; transition:.25s; z-index:50; background:var(--fg); color:var(--bg); padding:9px 16px; border-radius:999px; font-weight:600; pointer-events:none; max-width:calc(100vw - 32px)}
+.toast.show{opacity:1; transform:translate(-50%,0)}
+footer{margin-top:18px; text-align:center; font-size:12px; color:var(--faint)}
+@media (max-width:1100px){ .layout{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:760px){ .pies{grid-template-columns:minmax(0,1fr)} .hide-sm{display:none} td.name{max-width:170px} }
 </style>
+<link rel="stylesheet" id="theme-css" href="/theme.css">
 </head>
 <body>
-<div class="bubbles" id="bubbles" aria-hidden="true"></div>
-<div class="wrap">
+<div class="decor" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<!-- shared SVG resources themes may use: stamp filter, hatching, gradient -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="stamp" x="-5%" y="-20%" width="110%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G"/></filter>
+  <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-55)"><rect width="5" height="5" fill="rgba(220,31,58,.06)"/><line x1="0" y1="0" x2="0" y2="5" stroke="rgba(220,31,58,.55)" stroke-width="1.6"/></pattern>
+  <linearGradient id="aquafill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fd0ff" stop-opacity=".55"/><stop offset="1" stop-color="#8be05a" stop-opacity=".12"/></linearGradient>
+</defs></svg>
 
-  <header class="top glass">
-    <div class="orb"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M6 19c4-10 13-10 18-3" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M20 12.5l4.5 3.5-5 2.3" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<div class="page">
+  <header class="top">
     <div class="brand">
-      <h1>AeroFlow</h1>
-      <p>Allégez votre vidéothèque — H.265, AV1 et AV2 avec ffmpeg</p>
+      <span class="logo" aria-hidden="true"></span>
+      <div class="titles"><h1 class="title">AeroFlow</h1><p class="subtitle">Allégez votre vidéothèque — H.265, AV1 et AV2 avec ffmpeg</p></div>
     </div>
-    <div class="chips" id="chips"><span class="chip wait"><span class="dot"></span>Détection des encodeurs…</span></div>
+    <nav class="views"><a href="#" data-view="dash" class="on">Tableau de bord</a><a href="#stats" data-view="stats">Statistiques</a></nav>
+    <div class="status" id="status"><span class="chip wait">Détection des encodeurs…</span></div>
+    <div class="theme-wrap" id="theme-slot">
+      <button class="btn ghost small theme-btn" id="themebtn" aria-haspopup="true">🎨 Thème</button>
+      <div class="theme-menu" id="thememenu" hidden></div>
+    </div>
   </header>
+  <div class="tagline">
+    une vidéothèque <mark>ridiculement légère</mark>.<br>
+    réencode en <mark>H.265</mark>, <mark>AV1</mark> et <mark class="dim">AV2</mark> avec ffmpeg.<br>
+    sur le <mark>GPU</mark> quand il y en a un. sans toucher à la qualité.
+  </div>
+  <div class="alpha"><b>écrit en blood.</b> pré-alpha. gardez une copie de ce qui compte.</div>
 
-  <section class="stats">
-    <div class="stat glass"><div class="k">Vidéothèque</div><div class="v" id="s-total">—</div><div class="s" id="s-count">0 vidéo</div></div>
-    <div class="stat glass"><div class="k">À optimiser</div><div class="v" id="s-old">—</div><div class="s" id="s-oldcount">H.264, MPEG…</div></div>
-    <div class="stat glass green"><div class="k">Gain estimé</div><div class="v" id="s-est">—</div><div class="s">si tout passe au codec choisi</div></div>
-    <div class="stat glass green"><div class="k">Espace libéré</div><div class="v" id="s-saved">0 o</div><div class="s" id="s-done">0 conversion</div></div>
-    <div class="stat glass"><div class="k">File d'attente</div><div class="v" id="s-queue">0</div><div class="s" id="s-running">aucune en cours</div></div>
-  </section>
-
-  <div class="main">
-    <section class="panel glass">
-      <h2>Bibliothèque <span class="count" id="libcount">0</span>
-        <span style="margin-left:auto; font-size:12px; font-weight:400; color:var(--ink-faint)" id="mediadir"></span></h2>
-      <div class="scanline" id="scanline" hidden>
-        <span id="scanmsg">Analyse…</span><div class="bar"><i id="scanbar" style="width:0%"></i></div>
-      </div>
-      <div class="toolbar">
-        <input type="search" id="q" placeholder="Rechercher un film, une série…" aria-label="Rechercher">
-        <select id="fcodec" aria-label="Filtrer par codec">
-          <option value="todo">À optimiser</option>
-          <option value="all">Tous les codecs</option>
-          <option value="h264">H.264</option>
-          <option value="hevc">H.265 / HEVC</option>
-          <option value="av1">AV1</option>
-          <option value="other">Autres</option>
-        </select>
-        <select id="fsize" aria-label="Taille minimale">
-          <option value="0">Toutes tailles</option>
-          <option value="500">&gt; 500 Mo</option>
-          <option value="1000">&gt; 1 Go</option>
-          <option value="4000">&gt; 4 Go</option>
-          <option value="10000">&gt; 10 Go</option>
-        </select>
-        <button class="btn ghost" id="rescan" title="Relancer l'analyse du dossier">⟳ Analyser</button>
-      </div>
-      <div class="tablewrap">
-        <table>
-          <thead><tr>
-            <th style="width:34px"><input type="checkbox" id="selall" aria-label="Tout sélectionner"></th>
-            <th data-sort="name">Fichier</th>
-            <th data-sort="codec">Codec</th>
-            <th data-sort="height" class="hide-sm">Résolution</th>
-            <th data-sort="duration_s" class="hide-sm">Durée</th>
-            <th data-sort="bitrate" class="hide-sm">Débit</th>
-            <th data-sort="size" style="text-align:right">Taille ▾</th>
-            <th data-sort="est" style="text-align:right">Gain est.</th>
-          </tr></thead>
-          <tbody id="rows"></tbody>
-        </table>
-        <div class="empty" id="empty" hidden><div class="big">🫧</div><div id="emptymsg">Aucune vidéo trouvée.</div></div>
-      </div>
+  <!-- ===================== DASHBOARD ===================== -->
+  <main id="dashview">
+    <section class="kpis">
+      <div class="kpi"><div class="k">Vidéothèque</div><div class="v" id="s-total">—</div><div class="s" id="s-count">0 vidéo</div></div>
+      <div class="kpi"><div class="k">À optimiser</div><div class="v" id="s-old">—</div><div class="s" id="s-oldcount">—</div></div>
+      <div class="kpi"><div class="k">Gain estimé</div><div class="v good" id="s-est">—</div><div class="s" id="s-estcodec">vers H.265</div></div>
+      <div class="kpi"><div class="k">Espace libéré</div><div class="v good" id="s-saved">0 o</div><div class="s" id="s-done">0 conversion</div></div>
+      <div class="kpi"><div class="k">File d'attente</div><div class="v" id="s-queue">0</div><div class="s" id="s-running">aucune en cours</div></div>
     </section>
 
-    <aside class="side">
-      <section class="panel glass">
-        <h2>Conversion</h2>
-        <div class="field">
-          <label class="t">Codec cible</label>
-          <div class="seg" id="codecseg">
-            <button data-c="hevc" class="on">H.265</button>
-            <button data-c="av1">AV1</button>
-            <button data-c="av2">AV2</button>
+    <div class="layout">
+      <div class="col-main">
+        <section class="card" id="sec-libs">
+          <div class="card-head">
+            <h2>Bibliothèques <span class="count" id="libscount">0</span></h2>
+            <p class="card-desc">Les dossiers surveillés. Comme dans Sonarr et Radarr : un dossier par type de contenu. Montez votre dossier de médias sur <b>/data</b>, le reste se règle ici.</p>
+            <div class="card-tools"><button class="btn small" id="addlib">+ Ajouter</button></div>
           </div>
-          <div class="hint" id="codechint"></div>
-        </div>
-        <div class="field">
-          <label class="t" for="encoder">Encodeur</label>
-          <select id="encoder"></select>
-        </div>
-        <div class="field">
-          <label class="t" for="quality">Qualité <span id="qval" style="float:right; text-transform:none; color:#0a5a8a"></span></label>
-          <input type="range" id="quality" min="14" max="45" value="23">
-          <div class="hint" id="qhint">Plus bas = meilleure qualité, fichier plus gros.</div>
-        </div>
-        <div class="field">
-          <label class="t">Vitesse</label>
-          <div class="seg" id="presetseg">
-            <button data-p="fast">Rapide</button>
-            <button data-p="balanced" class="on">Équilibré</button>
-            <button data-p="quality">Qualité max</button>
+          <div class="card-body">
+            <div class="libs" id="libs"></div>
+            <div class="browser" id="browser" hidden>
+              <div class="crumbs" id="crumbs"></div>
+              <div class="dirs" id="dirs"></div>
+              <div class="addrow">
+                <input type="text" id="libname" placeholder="Nom (Films, Séries…)" aria-label="Nom de la bibliothèque">
+                <select id="libkind" aria-label="Type"><option value="films">Films</option><option value="series">Séries</option><option value="autre">Autre</option></select>
+                <button class="btn good small" id="libsave">Ajouter ce dossier</button>
+                <button class="btn small" id="libscan" hidden>Analyser ce dossier</button>
+                <button class="btn ghost small" id="libcancel">Annuler</button>
+              </div>
+              <div class="hint" id="browsehint" style="margin-top:8px"></div>
+            </div>
           </div>
-        </div>
-        <div class="field">
-          <label class="check"><input type="checkbox" id="replace">
-            <span>Remplacer l'original<br><span class="hint" style="margin:0">Seulement si le résultat est plus léger. Sinon une copie <i>.x265.mkv</i> / <i>.av1.mkv</i> est créée à côté.</span></span></label>
-        </div>
-        <div class="selinfo" id="selinfo">Aucune vidéo sélectionnée</div>
-        <button class="btn leaf big" id="go" disabled>Convertir la sélection</button>
-      </section>
+        </section>
 
-      <section class="panel glass">
-        <h2>File d'attente <span class="count" id="jobcount">0</span>
-          <button class="btn ghost small" id="clear" style="margin-left:auto">Vider terminées</button></h2>
-        <div class="jobs" id="jobs"><div class="empty" style="padding:18px"><div>Rien en cours.</div></div></div>
-      </section>
-    </aside>
-  </div>
-  <footer><span id="foot">AeroFlow · serveur écrit en Blood</span> · <a href="/blood" style="color:#fff">essayer le thème Blood ↗</a></footer>
+        <section class="card" id="sec-videos">
+          <div class="card-head">
+            <h2>Vidéos <span class="count" id="libcount">0</span></h2>
+            <p class="card-desc">Chaque vidéo des bibliothèques actives, analysée par ffprobe et triée par taille.</p>
+            <div class="card-tools"><button class="btn ghost small" id="rescan">⟳ Relancer l'analyse</button></div>
+          </div>
+          <div class="card-body">
+            <div class="scanline" id="scanline" hidden><span id="scanmsg">Analyse…</span><div class="bar"><i id="scanbar" style="width:0%"></i></div></div>
+            <div class="tabs" id="ftabs">
+              <button class="tab on" data-f="todo">À optimiser<span class="n" data-c="todo"></span></button>
+              <button class="tab" data-f="all">Tout<span class="n" data-c="all"></span></button>
+              <button class="tab" data-f="h264">H.264<span class="n" data-c="h264"></span></button>
+              <button class="tab" data-f="hevc">H.265<span class="n" data-c="hevc"></span></button>
+              <button class="tab" data-f="av1">AV1<span class="n" data-c="av1"></span></button>
+              <button class="tab" data-f="other">Autres<span class="n" data-c="other"></span></button>
+            </div>
+            <div class="toolbar">
+              <div class="grow"><input type="search" id="q" placeholder="Rechercher un film, une série…" aria-label="Rechercher"></div>
+              <select id="flib" aria-label="Bibliothèque"><option value="all">Toutes les bibliothèques</option></select>
+              <select id="fsize" aria-label="Taille minimale">
+                <option value="0">Toutes tailles</option><option value="500">&gt; 500 Mo</option><option value="1000">&gt; 1 Go</option>
+                <option value="4000">&gt; 4 Go</option><option value="10000">&gt; 10 Go</option>
+              </select>
+              <button class="btn ghost small" id="selall">Tout sélectionner</button>
+            </div>
+            <div class="tablewrap">
+              <table class="vids">
+                <thead><tr>
+                  <th style="width:32px"></th>
+                  <th data-sort="name">Fichier</th>
+                  <th data-sort="codec">Codec</th>
+                  <th data-sort="height" class="hide-sm">Déf.</th>
+                  <th data-sort="duration_s" class="hide-sm">Durée</th>
+                  <th data-sort="bitrate" class="hide-sm r">Débit</th>
+                  <th data-sort="size" class="r">Taille</th>
+                  <th data-sort="est" class="r">Gain</th>
+                </tr></thead>
+                <tbody id="rows"></tbody>
+              </table>
+              <div class="empty" id="empty" hidden><span id="emptymsg">Aucune vidéo.</span></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="col-side">
+        <section class="card" id="sec-convert">
+          <div class="card-head">
+            <h2>Conversion</h2>
+            <p class="card-desc">Seule la vidéo est réencodée : audio, sous-titres et pièces jointes sont copiés tels quels. Un résultat plus lourd que l'original est jeté, l'original reste.</p>
+          </div>
+          <div class="card-body">
+            <div class="field"><div class="k">Codec cible <b id="codechint"></b></div>
+              <div class="tabs" id="codectabs"><button class="tab on" data-c="hevc">H.265<span class="hw" data-hw="hevc"></span></button><button class="tab" data-c="av1">AV1<span class="hw" data-hw="av1"></span></button><button class="tab" data-c="av2">AV2<span class="hw" data-hw="av2"></span></button></div></div>
+            <div class="hwinfo" id="hwinfo">Détection du matériel…</div>
+            <div class="field"><div class="k"><label for="encoder">Encodeur</label></div><select id="encoder"></select></div>
+            <div class="field"><div class="k"><label for="quality">Qualité</label> <b id="qval"></b></div>
+              <input type="range" id="quality" min="14" max="45" value="23"><div class="hint">Plus bas = plus fidèle, plus lourd.</div></div>
+            <div class="field"><div class="k">Vitesse</div>
+              <div class="tabs" id="presettabs"><button class="tab" data-p="fast">Rapide</button><button class="tab on" data-p="balanced">Équilibré</button><button class="tab" data-p="quality">Qualité max</button></div></div>
+            <div class="field"><label class="check"><input type="checkbox" id="replace"><span>Remplacer l'original<br><span class="hint">Seulement si le résultat est plus léger. Sinon une copie <b>.x265.mkv</b> / <b>.av1.mkv</b> est créée à côté.</span></span></label></div>
+            <div class="hint selinfo" id="selinfo">Aucune vidéo sélectionnée</div>
+            <button class="btn good cta" id="go" disabled>Convertir</button>
+          </div>
+        </section>
+
+        <section class="card" id="sec-queue">
+          <div class="card-head">
+            <h2>File d'attente <span class="count" id="jobcount">0</span></h2>
+            <p class="card-desc">Une tâche à la fois, pour ne pas saturer le GPU. Reprise automatique après un redémarrage.</p>
+            <div class="card-tools"><button class="btn ghost small" id="clear">Vider terminées</button></div>
+          </div>
+          <div class="card-body"><div class="jobs" id="jobs"></div></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ===================== STATISTICS ===================== -->
+  <main id="statsview" hidden>
+    <section class="kpis">
+      <div class="kpi"><div class="k">Total libéré</div><div class="v good" id="k-total">—</div><div class="s">depuis le début</div></div>
+      <div class="kpi"><div class="k">Fichiers</div><div class="v" id="k-files">—</div><div class="s">conversions réussies</div></div>
+      <div class="kpi"><div class="k">Gain moyen</div><div class="v" id="k-pct">—</div><div class="s">de la taille d'origine</div></div>
+      <div class="kpi"><div class="k">Record</div><div class="v good" id="k-best">—</div><div class="s" id="k-bestname"></div></div>
+    </section>
+    <section class="card" id="sec-chart">
+      <div class="card-head"><h2>Espace gagné au fil du temps</h2><p class="card-desc">L'espace libéré par chaque conversion terminée, cumulé dans le temps.</p></div>
+      <div class="card-body"><div id="chart"></div></div>
+    </section>
+    <section class="card" id="sec-pies">
+      <div class="card-head"><h2>Avant / après</h2><p class="card-desc">La place occupée par chaque codec, avant les conversions et maintenant. Survolez une part pour le détail.</p></div>
+      <div class="card-body pies">
+        <figure class="pie"><div class="k">Bibliothèque avant</div><div id="pie-before"></div><ul class="legend" id="pie-before-leg"></ul></figure>
+        <figure class="pie"><div class="k">Bibliothèque maintenant</div><div id="pie-now"></div><ul class="legend" id="pie-now-leg"></ul></figure>
+        <figure class="pie"><div class="k">Fichiers convertis</div><div id="pie-conv"></div><ul class="legend" id="pie-conv-leg"></ul></figure>
+      </div>
+    </section>
+    <section class="card" id="sec-tree">
+      <div class="card-head">
+        <h2>Gain par fichier</h2>
+        <p class="card-desc">Rangé comme sur le disque : bibliothèque ▸ série ▸ saison ▸ épisodes. Cliquez pour déplier.</p>
+        <div class="card-tools">
+          <div class="tabs" style="margin:0"><button class="tab on" data-ssort="gain">Par gain</button><button class="tab" data-ssort="pct">Par %</button><button class="tab" data-ssort="name">Par nom</button></div>
+          <button class="btn ghost small" id="expandall">Tout déplier / replier</button>
+        </div>
+      </div>
+      <div class="card-body tablewrap" style="max-height:none">
+        <table class="tree">
+          <thead><tr><th>Nom</th><th class="r">Fichiers</th><th class="r">Avant</th><th class="r">Après</th><th class="r">Gagné</th><th class="r">%</th><th class="r hide-sm">Le</th></tr></thead>
+          <tbody id="treebody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer><span id="foot">AeroFlow · serveur écrit en Blood</span> · <span id="dbline"></span></footer>
 </div>
-<div class="toast glass" id="toast"></div>
+
+<!-- ===================== THEME MANAGER ===================== -->
+<div class="modal" id="thememgr" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="tm-title">
+    <h3 id="tm-title">Thèmes <button class="btn ghost small" id="tm-close">Fermer</button></h3>
+    <div class="tlist" id="tm-list"></div>
+    <div class="editor" id="tm-editor" hidden>
+      <div class="row">
+        <input type="text" id="tm-name" placeholder="Nom du thème" aria-label="Nom du thème">
+        <select id="tm-from" aria-label="Partir de"></select>
+        <label class="btn ghost small" style="cursor:pointer">Importer un .css<input type="file" id="tm-file" accept=".css,text/css" hidden></label>
+      </div>
+      <textarea id="tm-css" spellcheck="false" aria-label="CSS du thème" placeholder=":root { --accent: #ff5e90; }"></textarea>
+      <div class="row" style="margin-top:10px">
+        <label class="check"><input type="checkbox" id="tm-live" checked><span>Aperçu en direct</span></label>
+        <span class="hint" style="flex:1">Un thème est un fichier CSS chargé après le style de base. Le plus simple : redéfinir les variables de <b>:root</b> (--bg, --fg, --accent, --card-bg…). Pour tout changer, partez d'Aero ou de Blood.</span>
+        <button class="btn ghost small" id="tm-reset">Annuler</button>
+        <button class="btn good small" id="tm-save">Enregistrer et utiliser</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const state = { videos: [], jobs: [], info: null, selected: new Set(), codec: "hevc", preset: "balanced",
-  sort: { key: "size", dir: -1 }, scanning: false, libStamp: "" };
+const state = { videos: [], jobs: [], info: null, selected: new Set(), codec: "hevc", preset: "balanced", filter: "todo",
+  sort: { key: "size", dir: -1 }, scanning: false, libStamp: "", libraries: [], lib: "all", browse: null };
 const QDEF = { hevc: 23, av1: 30, av2: 30 };
-const OLD = new Set(["h264","mpeg4","mpeg2video","mpeg1video","vc1","wmv3","wmv2","msmpeg4v3","vp8","mjpeg","theora","rv40","rv30","h263","flv1","prores","dvvideo"]);
+const CODEC = { hevc: "H.265", av1: "AV1", av2: "AV2" };
 
-function fmtSize(b){ if(!b) return "0 o"; const u=["o","Ko","Mo","Go","To"]; let i=0; let n=b; while(n>=1024&&i<u.length-1){n/=1024;i++} return (n>=100||i===0?n.toFixed(0):n.toFixed(1)).replace(".",",")+" "+u[i]; }
-function fmtDur(s){ if(!s) return "—"; s=Math.round(s); if(s<60) return `${s} s`; const h=Math.floor(s/3600), m=Math.floor(s%3600/60); return h? `${h} h ${String(m).padStart(2,"0")}`: `${m} min`; }
+function fmtSize(b){ if(!b) return "0 o"; const u=["o","Ko","Mo","Go","To"]; let i=0, n=b; while(n>=1024&&i<u.length-1){n/=1024;i++} return (n>=100||i===0?n.toFixed(0):n.toFixed(1)).replace(".",",")+" "+u[i]; }
+function fmtDur(s){ if(!s) return "—"; s=Math.round(s); if(s<60) return `${s} s`; const h=Math.floor(s/3600), m=Math.floor(s%3600/60); return h? `${h} h ${String(m).padStart(2,"0")}` : `${m} min`; }
 function fmtRate(b){ return b? (b/1e6).toFixed(1).replace(".",",")+" Mb/s" : "—"; }
 function fmtEta(s){ if(!isFinite(s)||s<=0) return ""; s=Math.round(s); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return h? `${h}h${String(m).padStart(2,"0")}` : m? `${m} min ${String(x).padStart(2,"0")}` : `${x} s`; }
-function resLabel(v){ if(!v.height) return "—"; const h=v.height; return h>=2000?"4K":h>=1400?"1440p":h>=1000?"1080p":h>=700?"720p":h>=560?"576p":h+"p"; }
-function codecFamily(c){ c=(c||"").toLowerCase(); if(c==="hevc"||c==="h265") return "hevc"; if(c==="av1") return "av1"; if(c==="h264") return "h264"; if(!c||c==="?") return "unknown"; return "other"; }
-function codecName(c){ const f=codecFamily(c); return f==="hevc"?"H.265":f==="av1"?"AV1":f==="h264"?"H.264":f==="unknown"?"?":(c||"?").toUpperCase(); }
-function badge(c){ const f=codecFamily(c); const cls = f==="hevc"?"b-hevc":f==="av1"?"b-av1":f==="unknown"?"b-unk":"b-old"; return `<span class="badge ${cls}">${esc(codecName(c))}</span>`; }
-function isTodo(v){ const f=codecFamily(v.codec); return f==="h264"||f==="other"; }
-/* rough gain ratios at equal visual quality */
-function estRatio(src, target){
-  const f=codecFamily(src);
-  if (f==="av1") return target==="av2"?0.25:0;
-  if (f==="hevc") return target==="av1"?0.2:target==="av2"?0.35:0;
+function resLabel(v){ const h=v.height; if(!h) return "—"; return h>=2000?"4K":h>=1400?"1440p":h>=1000?"1080p":h>=700?"720p":h>=560?"576p":h+"p"; }
+function fam(c){ c=(c||"").toLowerCase(); if(c==="hevc"||c==="h265") return "hevc"; if(c==="av1") return "av1"; if(c==="h264") return "h264"; if(!c||c==="?") return "unknown"; return "other"; }
+function codecName(c){ const f=fam(c); return f==="hevc"?"H.265":f==="av1"?"AV1":f==="h264"?"H.264":f==="unknown"?"?":(c||"?").toUpperCase(); }
+function tag(c){ const f=fam(c); const cls=(f==="hevc"||f==="av1")?"new":f==="unknown"?"unk":"old"; return `<span class="tag ${cls}">${esc(codecName(c))}</span>`; }
+function isTodo(v){ const f=fam(v.codec); return f==="h264"||f==="other"; }
+function estRatio(src, t){ const f=fam(src);
+  if (f==="av1") return t==="av2"?0.25:0;
+  if (f==="hevc") return t==="av1"?0.2:t==="av2"?0.35:0;
   if (f==="unknown") return 0;
-  return target==="hevc"?0.45:target==="av1"?0.55:0.62;
-}
+  return t==="hevc"?0.45:t==="av1"?0.55:0.62; }
 const est = (v) => Math.round(v.size*estRatio(v.codec, state.codec));
-
 function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),3200); }
 async function api(path, opts){
   const r = await fetch(path, Object.assign({headers:{"Content-Type":"application/json"}}, opts||{}));
@@ -363,233 +442,530 @@ async function api(path, opts){
   if(!r.ok) throw new Error((j&&(j.message||j.detail||j.title))||txt||r.statusText);
   return j;
 }
+function setTabs(id, attr, val){ document.querySelectorAll(`#${id} .tab`).forEach(b=>b.classList.toggle("on", b.dataset[attr]===val)); }
 
-/* ---------- info / encoders ---------- */
+/* ---------- which hardware will encode ---------- */
+function gpuName(kind){ const i=state.info||{};
+  if (kind==="nvidia") return i.gpu_nvidia_name || "GPU NVIDIA";
+  if (kind==="intel"||kind==="vaapi") return i.gpu_dri_name || "GPU Intel / AMD";
+  return "processeur"; }
+function planned(codec, wanted){ const i=state.info; if(!i) return null;
+  const list=i.encoders.filter(e=>e.codec===codec && e.available);
+  if (wanted && wanted!=="auto"){ const w=list.find(e=>e.name===wanted); if (w) return w; }
+  return list[0] || null; }
+const hasGpuDevice = ()=> !!(state.info && (state.info.gpu_nvidia || state.info.gpu_dri));
+const gpuEncoderFor = (codec)=> !!(state.info && state.info.encoders.some(e=>e.codec===codec && e.available && e.kind!=="cpu"));
+/* Why a codec falls back to the CPU although a GPU is in the container. */
+function whyNoGpu(codec){ const i=state.info, nv=i.gpu_nvidia_name||"votre GPU NVIDIA", dri=i.gpu_dri_name||"votre GPU Intel / AMD";
+  const listedGpu = i.encoders.some(e=>e.codec===codec && e.kind!=="cpu" && ((e.kind==="nvidia"&&i.gpu_nvidia)||(e.kind!=="nvidia"&&i.gpu_dri)));
+  if (codec==="av2") return "Aucun GPU n'encode l'AV2 pour l'instant.";
+  if (codec==="av1"){
+    if (i.gpu_nvidia) return `${nv} ne sait pas encoder l'AV1 : il faut une GeForce RTX 40xx ou plus récente.`;
+    return `${dri} ne sait pas encoder l'AV1 (il faut une Intel Arc / Core Ultra ou une AMD Radeon RX 7000).`;
+  }
+  if (codec==="hevc"){
+    if (!listedGpu) return "Ce ffmpeg n'a pas d'encodeur H.265 pour ce GPU.";
+    return `L'essai d'encodage H.265 sur ${i.gpu_nvidia? nv : dri} a échoué : vérifiez le pilote et l'accès du conteneur au GPU (NVIDIA Container Toolkit ou /dev/dri).`;
+  }
+  return "";
+}
+function renderHw(){
+  const i=state.info, box=$("hwinfo"); if(!i) return;
+  document.querySelectorAll("[data-hw]").forEach(s=>{ const e=planned(s.dataset.hw,"auto");
+    s.textContent = !i.encoders_ready? "" : e? (e.kind==="cpu"?"CPU":"GPU") : ""; s.className = "hw "+(e? (e.kind==="cpu"?"cpu":"gpu") : ""); s.hidden = !i.encoders_ready || !e; });
+  if (!i.encoders_ready){ box.className="hwinfo"; box.textContent="Détection du matériel…"; return; }
+  const e=planned(state.codec, $("encoder").value), name=CODEC[state.codec];
+  if (!e){ box.className="hwinfo warn"; box.textContent=`Aucun encodeur ${name} disponible dans ce conteneur.`; return; }
+  if (e.kind!=="cpu"){ box.className="hwinfo gpu"; box.innerHTML=`Encodé sur le <b>GPU</b> : ${esc(gpuName(e.kind))} — ${esc(e.label)}.`; return; }
+  if (hasGpuDevice() && !gpuEncoderFor(state.codec)){
+    const alt = ["hevc","av1"].find(c=>c!==state.codec && gpuEncoderFor(c));
+    box.className="hwinfo warn";
+    box.innerHTML=`${state.codec==="hevc"?"Le H.265":"L'"+name} sera encodé par le <b>processeur</b> (${esc(e.label)}). ${esc(whyNoGpu(state.codec))} Comptez nettement plus long qu'un encodage GPU.`+
+      (alt? ` Pour rester sur le GPU, choisissez <b>${CODEC[alt]}</b>.` : "");
+    return;
+  }
+  if (hasGpuDevice()){ box.className="hwinfo"; box.innerHTML=`Encodé par le <b>processeur</b> (${esc(e.label)}), choisi manuellement : le GPU ${esc(gpuName(planned(state.codec,"auto")?.kind||"nvidia"))} est disponible.`; return; }
+  box.className="hwinfo"; box.innerHTML=`Encodé par le <b>processeur</b> (${esc(e.label)}) : aucun GPU n'est visible dans le conteneur.`;
+}
+
+/* ---------- info ---------- */
 function renderInfo(){
   const i=state.info; if(!i) return;
-  const chips=[];
-  if(!i.encoders_ready){ chips.push(`<span class="chip wait"><span class="dot"></span>Test des encodeurs…</span>`); }
-  const any = (k)=> i.encoders.some(e=>e.kind===k && e.available);
-  chips.push(`<span class="chip ${any("nvidia")?"on":""}" title="${i.gpu_nvidia?"GPU NVIDIA visible":"Aucun GPU NVIDIA dans le conteneur"}"><span class="dot"></span>NVIDIA</span>`);
-  chips.push(`<span class="chip ${any("intel")?"on":""}" title="Intel Quick Sync"><span class="dot"></span>Intel QSV</span>`);
-  chips.push(`<span class="chip ${any("vaapi")?"on":""}" title="${i.gpu_dri?"/dev/dri présent":"/dev/dri absent"}"><span class="dot"></span>VA-API</span>`);
-  chips.push(`<span class="chip ${any("cpu")?"on":""}"><span class="dot"></span>CPU</span>`);
-  chips.push(i.db_error
-    ? `<span class="chip" style="color:#b8304a;border-color:#f3b8c2" title="${esc(i.db_error)}"><span class="dot" style="background:#e2475e"></span>Base SQLite</span>`
-    : `<span class="chip on" title="${esc(i.database)} (bsqlite)"><span class="dot"></span>Base SQLite</span>`);
-  $("chips").innerHTML=chips.join("");
-  $("mediadir").textContent = i.media_dir;
+  const ok=i.encoders.filter(e=>e.available), any=(k)=>ok.some(e=>e.kind===k);
+  const chip=(name,k,title)=>`<span class="chip ${any(k)?"on":"off"}" title="${esc(title)}">${name}</span>`;
+  $("status").innerHTML = (i.encoders_ready? "" : `<span class="chip wait">Test des encodeurs…</span>`) +
+    chip("NVIDIA","nvidia", i.gpu_nvidia?"GPU NVIDIA visible":"Aucun GPU NVIDIA") + chip("Intel QSV","intel","Intel Quick Sync") +
+    chip("VA-API","vaapi", i.gpu_dri?"/dev/dri présent":"/dev/dri absent") + chip("CPU","cpu","Encodeurs logiciels") +
+    (i.db_error? `<span class="chip err" title="${esc(i.db_error)}">Base SQLite</span>` : `<span class="chip on" title="${esc(i.database)} (bsqlite)">Base SQLite</span>`);
   $("foot").textContent = `AeroFlow ${i.version} · serveur écrit en Blood · ${i.ffmpeg_version||""}`;
-  document.querySelectorAll("#codecseg button").forEach(b=>{
-    const ok = !i.encoders_ready || i.encoders.some(e=>e.codec===b.dataset.c && e.available);
-    b.disabled = !ok;
-    b.title = ok? "" : (b.dataset.c==="av2"? "Aucun encodeur AV2 dans ce ffmpeg (AV2 n'est pas encore intégré aux versions stables)" : "Aucun encodeur disponible pour ce codec");
+  $("dbline").textContent = i.db_error ? "base SQLite : erreur" : `${i.database} · bsqlite`;
+  document.querySelectorAll("#codectabs .tab").forEach(b=>{
+    const has = !i.encoders_ready || i.encoders.some(e=>e.codec===b.dataset.c && e.available);
+    b.disabled = !has; b.title = has? "" : (b.dataset.c==="av2"? "Aucun encodeur AV2 dans ce ffmpeg" : "Aucun encodeur disponible");
   });
   if (i.encoders_ready && !i.encoders.some(e=>e.codec===state.codec && e.available)) {
-    const first = ["hevc","av1","av2"].find(c=>i.encoders.some(e=>e.codec===c && e.available));
-    if (first) setCodec(first);
+    const first=["hevc","av1","av2"].find(c=>i.encoders.some(e=>e.codec===c && e.available)); if(first) setCodec(first);
   }
   renderEncoders();
 }
 function renderEncoders(){
-  const i=state.info; const sel=$("encoder"); const prev=sel.value;
+  const i=state.info, sel=$("encoder"), prev=sel.value;
   const list = i? i.encoders.filter(e=>e.codec===state.codec && e.available) : [];
-  const best = list[0];
-  sel.innerHTML = `<option value="auto">Automatique${best?` — ${esc(best.label)}`:""}</option>` + list.map(e=>`<option value="${esc(e.name)}">${esc(e.label)}</option>`).join("");
+  const lab=(e)=>`${e.kind==="cpu"?"CPU":"GPU"} · ${e.label}`;
+  sel.innerHTML = `<option value="auto">Automatique${list[0]?` — ${esc(lab(list[0]))}`:""}</option>` + list.map(e=>`<option value="${esc(e.name)}">${esc(lab(e))}</option>`).join("");
   if ([...sel.options].some(o=>o.value===prev)) sel.value=prev;
-  const hints = { hevc:"Compatible partout (TV, Plex, Jellyfin). ~40-50 % plus léger que le H.264.",
-    av1:"~20 % plus léger que le H.265. Nécessite un lecteur récent pour lire sans transcodage.",
-    av2:"Codec de nouvelle génération, encore expérimental : encodage très lent, lecture quasi inexistante." };
-  $("codechint").textContent = hints[state.codec];
-  updateSel();
+  $("codechint").textContent = { hevc:"lu partout, ~45 % plus léger que le H.264", av1:"~20 % de mieux que le H.265, lecteur récent requis", av2:"expérimental, très lent" }[state.codec];
+  renderHw(); updateSel();
 }
-function setCodec(c){
-  state.codec=c;
-  document.querySelectorAll("#codecseg button").forEach(b=>b.classList.toggle("on", b.dataset.c===c));
-  $("quality").value=QDEF[c]; renderQ(); renderEncoders(); renderLib();
-}
-function renderQ(){
-  const q=+$("quality").value; const d=QDEF[state.codec];
-  const lbl = q<=d-4?"très haute": q<=d-1?"haute": q<=d+2?"identique à l'œil": q<=d+6?"bonne":"économique";
-  $("qval").textContent = `${q} · ${lbl}`;
-}
+function setCodec(c){ state.codec=c; setTabs("codectabs","c",c); $("quality").value=QDEF[c]; renderQ(); renderEncoders(); renderLib(); }
+function renderQ(){ const q=+$("quality").value, d=QDEF[state.codec];
+  $("qval").textContent = `${q} · ${q<=d-4?"très haute": q<=d-1?"haute": q<=d+2?"identique à l'œil": q<=d+6?"bonne":"économique"}`; }
 
-/* ---------- library ---------- */
+/* ---------- videos ---------- */
+function matches(x, f){ const c=fam(x.codec);
+  if (f==="todo") return isTodo(x); if (f==="all") return true; if (f==="other") return c==="other"||c==="unknown"; return c===f; }
 function filtered(){
-  const q=$("q").value.trim().toLowerCase(), fc=$("fcodec").value, min=+$("fsize").value*1e6;
-  let v = state.videos.filter(x=>{
-    if (q && !x.rel.toLowerCase().includes(q)) return false;
-    if (x.size < min) return false;
-    const f=codecFamily(x.codec);
-    if (fc==="todo") return isTodo(x);
-    if (fc==="all") return true;
-    if (fc==="other") return f==="other"||f==="unknown";
-    return f===fc;
-  });
-  const {key,dir}=state.sort;
-  v.sort((a,b)=>{ const A = key==="est"?est(a):key==="name"?a.rel.toLowerCase():key==="codec"?codecName(a.codec):a[key];
-                  const B = key==="est"?est(b):key==="name"?b.rel.toLowerCase():key==="codec"?codecName(b.codec):b[key];
-                  return (A<B?-1:A>B?1:0)*dir; });
-  return v;
+  const q=$("q").value.trim().toLowerCase(), min=+$("fsize").value*1e6;
+  const v = state.videos.filter(x=> (state.lib==="all" || x.library===+state.lib) && (!q || x.rel.toLowerCase().includes(q)) && x.size>=min && matches(x, state.filter));
+  const {key,dir}=state.sort, val=(x)=> key==="est"?est(x):key==="name"?x.rel.toLowerCase():key==="codec"?codecName(x.codec):x[key];
+  return v.sort((a,b)=>{ const A=val(a), B=val(b); return (A<B?-1:A>B?1:0)*dir; });
 }
 function renderLib(){
-  const all=state.videos, list=filtered();
-  const max = Math.max(1, ...list.map(v=>v.size));
+  const all=state.videos, list=filtered(), max=Math.max(1,...list.map(v=>v.size));
   $("libcount").textContent = list.length===all.length? all.length : `${list.length} / ${all.length}`;
   $("rows").innerHTML = list.slice(0,3000).map(v=>{
     const e=est(v), sel=state.selected.has(v.path);
     return `<tr class="${sel?"sel":""}" data-p="${esc(v.path)}">
       <td><input type="checkbox" ${sel?"checked":""} aria-label="Sélectionner"></td>
       <td class="name"><div class="n" title="${esc(v.name)}">${esc(v.name)}</div><div class="p" title="${esc(v.rel)}">${esc(v.rel)}</div></td>
-      <td>${badge(v.codec)}</td>
-      <td class="hide-sm">${resLabel(v)}</td>
-      <td class="hide-sm">${fmtDur(v.duration_s)}</td>
-      <td class="hide-sm num">${fmtRate(v.bitrate)}</td>
-      <td class="num">${fmtSize(v.size)}<div class="sizebar"><i style="width:${(v.size/max*100).toFixed(1)}%"></i></div></td>
-      <td class="num">${e? `<span class="save">−${fmtSize(e)}</span>` : `<span style="color:var(--ink-faint)">—</span>`}</td></tr>`;
+      <td>${tag(v.codec)}</td>
+      <td class="hide-sm dim">${resLabel(v)}</td>
+      <td class="hide-sm dim">${fmtDur(v.duration_s)}</td>
+      <td class="hide-sm r dim">${fmtRate(v.bitrate)}</td>
+      <td class="r">${fmtSize(v.size)}<div class="sizebar"><i style="width:${(v.size/max*100).toFixed(1)}%"></i></div></td>
+      <td class="r">${e? `<span class="save">−${fmtSize(e)}</span>` : `<span class="dim">—</span>`}</td></tr>`;
   }).join("");
-  const empty = list.length===0;
-  $("empty").hidden = !empty;
-  $("emptymsg").textContent = state.scanning? "Analyse en cours…" : all.length? "Aucune vidéo ne correspond aux filtres." : "Aucune vidéo trouvée dans le dossier monté.";
-  document.querySelectorAll("thead th[data-sort]").forEach(th=>{
-    th.textContent = th.textContent.replace(/ [▾▴]$/,"") + (th.dataset.sort===state.sort.key? (state.sort.dir<0?" ▾":" ▴"):"");
+  $("empty").hidden = list.length>0;
+  $("emptymsg").textContent = state.scanning? "Analyse en cours…" : !state.libraries.length? "Aucune bibliothèque : ajoutez votre dossier films ou séries ci-dessus." : all.length? "Aucune vidéo pour ce filtre." : "Aucune vidéo dans les bibliothèques actives.";
+  document.querySelectorAll(".vids thead th[data-sort]").forEach(th=>{
+    th.classList.toggle("sorted", th.dataset.sort===state.sort.key);
+    th.textContent = th.textContent.replace(/ [↓↑]$/,"") + (th.dataset.sort===state.sort.key? (state.sort.dir<0?" ↓":" ↑"):"");
   });
-  $("selall").checked = list.length>0 && list.every(v=>state.selected.has(v.path));
-  // stats
-  const total = all.reduce((a,v)=>a+v.size,0), todo = all.filter(isTodo);
+  document.querySelectorAll("#ftabs .n").forEach(n=>{ n.textContent = all.filter(x=>matches(x,n.dataset.c)).length; });
+  const total=all.reduce((a,v)=>a+v.size,0), todo=all.filter(isTodo);
   $("s-total").textContent = fmtSize(total);
   $("s-count").textContent = `${all.length} vidéo${all.length>1?"s":""}`;
   $("s-old").textContent = fmtSize(todo.reduce((a,v)=>a+v.size,0));
-  $("s-oldcount").textContent = `${todo.length} fichier${todo.length>1?"s":""} en H.264 / anciens codecs`;
-  $("s-est").textContent = "−" + fmtSize(all.reduce((a,v)=>a+est(v),0));
+  $("s-oldcount").textContent = `${todo.length} en H.264 / anciens codecs`;
+  $("s-est").textContent = "−"+fmtSize(all.reduce((a,v)=>a+est(v),0));
+  $("s-estcodec").textContent = `si tout passe en ${CODEC[state.codec]}`;
+  const allSel = list.length>0 && list.every(v=>state.selected.has(v.path));
+  $("selall").textContent = allSel? "Tout désélectionner" : "Tout sélectionner";
   updateSel();
 }
 function updateSel(){
-  const vids = state.videos.filter(v=>state.selected.has(v.path));
-  const size = vids.reduce((a,v)=>a+v.size,0), gain = vids.reduce((a,v)=>a+est(v),0);
-  $("selinfo").innerHTML = vids.length? `<b>${vids.length}</b> vidéo${vids.length>1?"s":""} · ${fmtSize(size)} · gain estimé <b style="color:#2c8a1f">−${fmtSize(gain)}</b>` : "Aucune vidéo sélectionnée";
+  const vids=state.videos.filter(v=>state.selected.has(v.path));
+  const size=vids.reduce((a,v)=>a+v.size,0), gain=vids.reduce((a,v)=>a+est(v),0);
   const ready = state.info && state.info.encoders_ready && state.info.encoders.some(e=>e.codec===state.codec&&e.available);
   $("go").disabled = !vids.length || !ready;
-  $("go").textContent = vids.length? `Convertir ${vids.length} vidéo${vids.length>1?"s":""} en ${({hevc:"H.265",av1:"AV1",av2:"AV2"})[state.codec]}` : "Convertir la sélection";
+  const pe = state.info && state.info.encoders_ready ? planned(state.codec, $("encoder").value) : null;
+  const on = pe? (pe.kind==="cpu"? " (CPU)" : " (GPU)") : "";
+  $("go").textContent = vids.length? `Convertir ${vids.length} vidéo${vids.length>1?"s":""} en ${CODEC[state.codec]}${on}` : "Convertir";
+  $("selinfo").innerHTML = vids.length
+    ? `<b>${vids.length}</b> vidéo${vids.length>1?"s":""} · <b>${fmtSize(size)}</b> · gain estimé <span class="save">−${fmtSize(gain)}</span>`
+    : `Sélectionnez des vidéos dans la liste.`;
 }
 
-/* ---------- jobs ---------- */
-const STLABEL = {queued:"En attente", running:"En cours", done:"Terminé", skipped:"Ignoré", failed:"Échec", cancelled:"Annulé"};
+/* ---------- queue ---------- */
+const ST = {queued:"En attente", running:"En cours", done:"Terminé", skipped:"Ignoré", failed:"Échec", cancelled:"Annulé"};
 function renderJobs(view){
-  state.jobs = view.jobs; const s=view.stats;
+  state.jobs=view.jobs; const s=view.stats;
   $("jobcount").textContent = view.jobs.length;
   $("s-saved").textContent = fmtSize(s.saved_bytes);
-  $("s-done").textContent = `${s.done} conversion${s.done>1?"s":""} réussie${s.done>1?"s":""}`;
+  $("s-done").textContent = `${s.done} conversion${s.done>1?"s":""}`;
   $("s-queue").textContent = s.queued + s.running;
-  $("s-running").textContent = s.running? "1 en cours d'encodage" : s.queued? "en attente du worker" : "aucune en cours";
-  const order = {running:0, queued:1, failed:2, done:3, skipped:3, cancelled:4};
-  const jobs = [...view.jobs].sort((a,b)=> (order[a.status]-order[b.status]) || (a.status==="queued"? a.id-b.id : b.id-a.id));
-  if(!jobs.length){ $("jobs").innerHTML = `<div class="empty" style="padding:18px"><div>Rien en cours.</div></div>`; return; }
+  $("s-running").textContent = s.running? "1 en cours d'encodage" : s.queued? "en attente" : "aucune en cours";
+  const order={running:0, queued:1, failed:2, done:3, skipped:3, cancelled:4};
+  const jobs=[...view.jobs].sort((a,b)=>(order[a.status]-order[b.status]) || (a.status==="queued"? a.id-b.id : b.id-a.id));
+  if(!jobs.length){ $("jobs").innerHTML = `<div class="empty">Rien en cours. La file est vide.</div>`; return; }
   $("jobs").innerHTML = jobs.map(j=>{
-    const pct = Math.max(0, Math.min(100, j.progress||0));
+    const pct=Math.max(0,Math.min(100,j.progress||0));
     const eta = j.status==="running" && pct>1 ? fmtEta(j.elapsed_s*(100-pct)/pct) : "";
     const gain = j.out_size && j.in_size ? Math.round((1-j.out_size/j.in_size)*100) : 0;
-    const enc = (state.info?.encoders.find(e=>e.name===j.encoder)?.label) || j.encoder;
-    const actions = j.status==="running"||j.status==="queued" ? `<button class="btn rose small" data-cancel="${j.id}">Annuler</button>`
-                  : (j.status==="failed"||j.status==="cancelled") ? `<button class="btn ghost small" data-retry="${j.id}">Réessayer</button>` : "";
-    return `<div class="job ${j.status}">
-      <div class="row"><span class="title" title="${esc(j.path)}">${esc(j.name)}</span><span class="st st-${j.status}">${STLABEL[j.status]||j.status}</span>${actions}</div>
-      ${j.status==="running"||j.status==="queued" ? `<div class="bar" style="margin-top:8px"><i style="width:${pct.toFixed(1)}%"></i></div>`
-        : j.status==="done" ? `<div class="bar leaf" style="margin-top:8px"><i style="width:100%"></i></div>` : ""}
-      <div class="meta">
-        <span>${({hevc:"H.265",av1:"AV1",av2:"AV2"})[j.codec]||j.codec} · q${j.quality}</span>
-        ${j.status==="running"? `<span>${pct.toFixed(1).replace(".",",")} %</span>${j.speed?`<span>${esc(j.speed)}</span>`:""}${eta?`<span>reste ~${eta}</span>`:""}`:""}
-        <span>${fmtSize(j.in_size)}${j.out_size? ` → ${fmtSize(j.out_size)}`:""}</span>
+    const enc = state.info?.encoders.find(e=>e.name===j.encoder)?.label || j.encoder || "";
+    const act = j.status==="running"||j.status==="queued" ? `<button class="btn danger small" data-cancel="${j.id}">Annuler</button>`
+              : (j.status==="failed"||j.status==="cancelled") ? `<button class="btn ghost small" data-retry="${j.id}">Réessayer</button>` : "";
+    const bar = j.status==="running"||j.status==="queued" ? `<div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>`
+              : j.status==="done" ? `<div class="bar done"><i style="width:${Math.max(2,100-gain)}%"></i></div>` : "";
+    return `<div class="job s-${j.status}">
+      <div class="job-head"><span class="job-id">#${j.id}</span><span class="job-title" title="${esc(j.path)}">${esc(j.name)}</span><span class="st st-${j.status}">${ST[j.status]||j.status}</span></div>
+      ${bar}
+      <div class="job-meta">
+        <span>${CODEC[j.codec]||j.codec} · q${j.quality}${(()=>{ const e=state.info?.encoders.find(x=>x.name===j.encoder); return e? `<span class="hw ${e.kind==="cpu"?"cpu":"gpu"}">${e.kind==="cpu"?"CPU":"GPU"}</span>` : ""; })()}</span>
+        ${j.status==="running"? `<span class="hi">${pct.toFixed(1).replace(".",",")} %</span>${j.speed?`<span>${esc(j.speed)}</span>`:""}${eta?`<span>reste ~${eta}</span>`:""}`:""}
+        <span>${fmtSize(j.in_size)}${j.out_size? ` → <span class="hi">${fmtSize(j.out_size)}</span>`:""}</span>
         ${j.status==="done"? `<span class="save">−${gain} %</span>`:""}
         ${j.elapsed_s && j.status!=="running"? `<span>${fmtEta(j.elapsed_s)}</span>`:""}
       </div>
-      <div class="msg">${esc(j.status==="running"? enc : j.message)}</div>
+      <div class="job-msg">${esc(j.status==="running"? enc : j.message)}</div>
+      ${act? `<div class="job-acts">${act}</div>`:""}
     </div>`;
   }).join("");
 }
 
 /* ---------- polling ---------- */
-let lastDone = -1;
-async function pollInfo(){
-  try{ state.info = await api("/api/info"); renderInfo(); }catch(e){}
-  setTimeout(pollInfo, state.info && state.info.encoders_ready ? 30000 : 1500);
-}
+let lastDone=-1;
+async function pollInfo(){ try{ state.info=await api("/api/info"); renderInfo(); }catch(e){} setTimeout(pollInfo, state.info&&state.info.encoders_ready?30000:1500); }
 async function pollLib(){
+  clearTimeout(state.libTimer);
   try{
-    const l = await api("/api/library");
-    state.scanning = l.scanning;
-    $("scanline").hidden = !l.scanning;
-    if (l.scanning){
-      $("scanmsg").textContent = l.scan_message || "Analyse…";
-      $("scanbar").style.width = (l.scan_total? l.scan_done/l.scan_total*100 : 3)+"%";
-    }
-    const stamp = l.videos.length + ":" + l.videos.reduce((a,v)=>a+v.size,0) + ":" + l.scanning;
-    if (stamp !== state.libStamp){ state.libStamp = stamp; state.videos = l.videos;
+    const l=await api("/api/library"); state.scanning=l.scanning; $("scanline").hidden=!l.scanning;
+    if(l.scanning){ $("scanmsg").textContent=l.scan_message||"Analyse…"; $("scanbar").style.width=(l.scan_total? l.scan_done/l.scan_total*100:3)+"%"; }
+    const stamp=l.videos.length+":"+l.videos.reduce((a,v)=>a+v.size,0)+":"+l.scanning+":"+JSON.stringify(l.libraries);
+    if(stamp!==state.libStamp){ state.libStamp=stamp; state.videos=l.videos; state.libraries=l.libraries; renderLibs();
       const paths=new Set(l.videos.map(v=>v.path)); for(const p of [...state.selected]) if(!paths.has(p)) state.selected.delete(p);
       renderLib(); }
   }catch(e){}
-  setTimeout(pollLib, state.scanning? 1000 : 10000);
+  clearTimeout(state.libTimer); state.libTimer=setTimeout(pollLib, state.scanning?1000:10000);
 }
-async function pollJobs(){
-  try{
-    const v = await api("/api/jobs"); renderJobs(v);
-    const finished = v.stats.done;
-    if (lastDone>=0 && finished!==lastDone){ state.libStamp=""; }
-    lastDone = finished;
-  }catch(e){}
-  setTimeout(pollJobs, 1500);
-}
-
-/* ---------- events ---------- */
-$("rows").addEventListener("click", (ev)=>{
-  const tr = ev.target.closest("tr"); if(!tr) return;
-  const p = tr.dataset.p;
-  if (state.selected.has(p)) state.selected.delete(p); else state.selected.add(p);
-  tr.classList.toggle("sel", state.selected.has(p));
-  tr.querySelector("input").checked = state.selected.has(p);
-  $("selall").checked = filtered().every(v=>state.selected.has(v.path));
-  updateSel();
-});
-$("selall").addEventListener("change", (ev)=>{
-  const list = filtered();
-  for (const v of list){ if (ev.target.checked) state.selected.add(v.path); else state.selected.delete(v.path); }
-  renderLib();
-});
-document.querySelectorAll("thead th[data-sort]").forEach(th=>th.addEventListener("click", ()=>{
-  const k=th.dataset.sort; state.sort = { key:k, dir: state.sort.key===k? -state.sort.dir : (k==="name"||k==="codec"?1:-1) }; renderLib();
-}));
-["q","fcodec","fsize"].forEach(id=>$(id).addEventListener("input", renderLib));
-$("codecseg").addEventListener("click", (ev)=>{ const b=ev.target.closest("button"); if(b && !b.disabled) setCodec(b.dataset.c); });
-$("presetseg").addEventListener("click", (ev)=>{ const b=ev.target.closest("button"); if(!b) return; state.preset=b.dataset.p;
-  document.querySelectorAll("#presetseg button").forEach(x=>x.classList.toggle("on", x===b)); });
-$("quality").addEventListener("input", renderQ);
-$("rescan").addEventListener("click", async ()=>{ try{ await api("/api/scan",{method:"POST"}); state.scanning=true; toast("Analyse de la bibliothèque lancée"); clearTimeout(pollLib._t); pollLib(); }catch(e){ toast(e.message) } });
-$("go").addEventListener("click", async ()=>{
-  const paths=[...state.selected];
-  if ($("replace").checked && !confirm(`Remplacer les originaux de ${paths.length} vidéo(s) quand le résultat est plus léger ?`)) return;
-  try{
-    const r = await api("/api/jobs",{method:"POST", body: JSON.stringify({ paths, codec:state.codec, encoder:$("encoder").value,
-      quality:+$("quality").value, preset:state.preset, replace:$("replace").checked })});
-    toast(r.message); state.selected.clear(); renderLib(); pollJobsNow();
-  }catch(e){ toast("Erreur : "+e.message) }
-});
-$("jobs").addEventListener("click", async (ev)=>{
-  const c=ev.target.closest("[data-cancel]"), r=ev.target.closest("[data-retry]");
-  try{
-    if(c) await api(`/api/jobs/${c.dataset.cancel}/cancel`,{method:"POST"});
-    if(r) await api(`/api/jobs/${r.dataset.retry}/retry`,{method:"POST"});
-    pollJobsNow();
-  }catch(e){ toast(e.message) }
-});
-$("clear").addEventListener("click", async ()=>{ try{ const r=await api("/api/jobs/clear",{method:"POST"}); toast(r.message); pollJobsNow(); }catch(e){ toast(e.message) } });
+async function pollJobs(){ try{ const v=await api("/api/jobs"); renderJobs(v); if(lastDone>=0&&v.stats.done!==lastDone) state.libStamp=""; lastDone=v.stats.done; }catch(e){} setTimeout(pollJobs,1500); }
 async function pollJobsNow(){ try{ renderJobs(await api("/api/jobs")); }catch(e){} }
 
-/* bubbles */
-(function(){ const box=$("bubbles"); for(let i=0;i<16;i++){ const b=document.createElement("div"); b.className="bubble";
-  const s=14+Math.random()*70; b.style.width=b.style.height=s+"px"; b.style.left=(Math.random()*100)+"%";
-  b.style.animationDuration=(18+Math.random()*26)+"s"; b.style.animationDelay=(-Math.random()*40)+"s"; box.appendChild(b);} })();
+/* ---------- events: videos, conversion, queue ---------- */
+$("rows").addEventListener("click",(ev)=>{ const tr=ev.target.closest("tr"); if(!tr) return; const p=tr.dataset.p;
+  if(state.selected.has(p)) state.selected.delete(p); else state.selected.add(p);
+  tr.classList.toggle("sel",state.selected.has(p)); tr.querySelector("input").checked=state.selected.has(p);
+  const list=filtered(); $("selall").textContent = list.length&&list.every(v=>state.selected.has(v.path))? "Tout désélectionner":"Tout sélectionner"; updateSel(); });
+$("selall").addEventListener("click",()=>{ const list=filtered(); const all=list.length&&list.every(v=>state.selected.has(v.path));
+  for(const v of list){ if(all) state.selected.delete(v.path); else state.selected.add(v.path); } renderLib(); });
+document.querySelectorAll(".vids thead th[data-sort]").forEach(th=>th.addEventListener("click",()=>{ const k=th.dataset.sort;
+  state.sort={ key:k, dir: state.sort.key===k? -state.sort.dir : (k==="name"||k==="codec"?1:-1) }; renderLib(); }));
+$("ftabs").addEventListener("click",(ev)=>{ const b=ev.target.closest(".tab"); if(!b) return; state.filter=b.dataset.f; setTabs("ftabs","f",state.filter); renderLib(); });
+["q","fsize"].forEach(id=>$(id).addEventListener("input",renderLib));
+$("flib").addEventListener("input",()=>{ state.lib=$("flib").value; renderLib(); });
+$("codectabs").addEventListener("click",(ev)=>{ const b=ev.target.closest(".tab"); if(b&&!b.disabled) setCodec(b.dataset.c); });
+$("presettabs").addEventListener("click",(ev)=>{ const b=ev.target.closest(".tab"); if(!b) return; state.preset=b.dataset.p; setTabs("presettabs","p",state.preset); });
+$("quality").addEventListener("input",renderQ);
+$("encoder").addEventListener("change",()=>{ renderHw(); updateSel(); });
+$("rescan").addEventListener("click",async()=>{ try{ const r=await api("/api/scan",{method:"POST"}); state.scanning=true; toast(r.message); pollLib(); }catch(e){ toast(e.message) } });
+$("go").addEventListener("click",async()=>{
+  const paths=[...state.selected];
+  if($("replace").checked && !confirm(`Remplacer les originaux de ${paths.length} vidéo(s) quand le résultat est plus léger ?`)) return;
+  try{ const r=await api("/api/jobs",{method:"POST",body:JSON.stringify({paths,codec:state.codec,encoder:$("encoder").value,quality:+$("quality").value,preset:state.preset,replace:$("replace").checked})});
+    toast(r.message); state.selected.clear(); renderLib(); pollJobsNow(); }catch(e){ toast("Erreur : "+e.message) }
+});
+$("jobs").addEventListener("click",async(ev)=>{ const c=ev.target.closest("[data-cancel]"), r=ev.target.closest("[data-retry]");
+  try{ if(c) await api(`/api/jobs/${c.dataset.cancel}/cancel`,{method:"POST"}); if(r) await api(`/api/jobs/${r.dataset.retry}/retry`,{method:"POST"}); pollJobsNow(); }catch(e){ toast(e.message) } });
+$("clear").addEventListener("click",async()=>{ try{ const r=await api("/api/jobs/clear",{method:"POST"}); toast(r.message); pollJobsNow(); }catch(e){ toast(e.message) } });
 
-renderQ(); pollInfo(); pollLib(); pollJobs();
+/* ---------- libraries & folder browser ---------- */
+const KIND = { films:"Films", series:"Séries", autre:"Autre" };
+function renderLibs(){
+  $("libscount").textContent = state.libraries.length;
+  $("libs").innerHTML = state.libraries.length ? state.libraries.map(l=>{
+    const vids=state.videos.filter(v=>v.library===l.id), size=vids.reduce((a,v)=>a+v.size,0);
+    return `<div class="lib ${l.enabled?"":"off"}">
+      <div class="lib-head"><b title="${esc(l.name)}">${esc(l.name)}</b><span class="kind k-${esc(l.kind)}">${KIND[l.kind]||esc(l.kind)}</span></div>
+      <div class="lib-path" title="${esc(l.path)}">${esc(l.path)}</div>
+      <div class="lib-stat">${l.enabled? `${vids.length} vidéo${vids.length>1?"s":""} · ${fmtSize(size)}` : "Désactivée"}</div>
+      <div class="lib-acts"><button class="btn small" data-scan="${esc(l.path)}">Analyser</button><button class="btn ghost small" data-ren="${l.id}">Renommer</button><button class="btn ghost small" data-tog="${l.id}">${l.enabled?"Désactiver":"Activer"}</button><button class="btn danger small" data-del="${l.id}">Retirer</button></div>
+    </div>`; }).join("")
+    : `<div class="empty" style="grid-column:1/-1">Aucune bibliothèque. Ajoutez votre dossier films ou séries, comme dans Sonarr / Radarr.</div>`;
+  const sel=$("flib"), prev=state.lib;
+  sel.innerHTML = `<option value="all">Toutes les bibliothèques</option>` + state.libraries.map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join("");
+  sel.value = state.libraries.some(l=>String(l.id)===prev)? prev : "all"; state.lib=sel.value;
+}
+async function browseTo(path){
+  try{ state.browse = await api("/api/browse",{method:"POST",body:JSON.stringify({path})}); }catch(e){ toast(e.message); return; }
+  const b=state.browse; $("browser").hidden=false;
+  const rel = b.path===b.root? [] : b.path.slice(b.root==="/"?1:b.root.length+1).split("/");
+  let acc=b.root, parts=[`<button data-go="${esc(b.root)}">${esc(b.root)}</button>`];
+  for(const p of rel){ acc = acc==="/"? "/"+p : acc+"/"+p; parts.push(` / <button data-go="${esc(acc)}">${esc(p)}</button>`); }
+  $("crumbs").innerHTML = parts.join("");
+  $("dirs").innerHTML = (b.parent? `<button class="up" data-go="${esc(b.parent)}">Dossier parent</button>`:"") +
+    (b.dirs.length? b.dirs.map(d=>`<button data-go="${esc(d.path)}">${esc(d.name)}</button>`).join("") : `<div class="hint" style="padding:8px 10px">Aucun sous-dossier.</div>`);
+  const leaf=b.path.split("/").filter(Boolean).pop()||"";
+  if(!$("libname").dataset.touched) $("libname").value = leaf;
+  const guess = /movie|film/i.test(b.path)? "films" : /tv|serie|show/i.test(b.path)? "series" : $("libkind").value;
+  if(!$("libkind").dataset.touched) $("libkind").value = guess;
+  const inLib = state.libraries.find(l=>l.enabled && (b.path===l.path || b.path.startsWith(l.path+"/")));
+  $("libscan").hidden = !inLib; $("libsave").hidden = !!inLib;
+  $("browsehint").innerHTML = (inLib? `Déjà dans « ${esc(inLib.name)} » : vous pouvez analyser ce dossier seul. ` : "") + `Dossier choisi : <b>${esc(b.path)}</b>${b.videos_here? ` · ${b.videos_here} vidéo(s) directement dedans`:""}`;
+}
+async function scanDir(path){
+  try{ const r=await api("/api/scan",{method:"POST",body:JSON.stringify({path})}); toast(r.message); state.scanning=true; pollLib(); }catch(e){ toast(e.message) }
+}
+$("addlib").addEventListener("click",()=>{ $("libname").dataset.touched=""; $("libkind").dataset.touched=""; browseTo(state.browse? state.browse.path : ""); });
+$("libcancel").addEventListener("click",()=>{ $("browser").hidden=true; });
+$("libscan").addEventListener("click",()=>{ scanDir(state.browse.path); });
+$("libname").addEventListener("input",()=>{ $("libname").dataset.touched="1"; });
+$("libkind").addEventListener("change",()=>{ $("libkind").dataset.touched="1"; });
+$("crumbs").addEventListener("click",(ev)=>{ const b=ev.target.closest("[data-go]"); if(b) browseTo(b.dataset.go); });
+$("dirs").addEventListener("click",(ev)=>{ const b=ev.target.closest("[data-go]"); if(b) browseTo(b.dataset.go); });
+$("libsave").addEventListener("click",async()=>{
+  try{ const r=await api("/api/libraries",{method:"POST",body:JSON.stringify({name:$("libname").value, path:state.browse.path, kind:$("libkind").value})});
+    toast(r.message); $("browser").hidden=true; state.libStamp=""; pollLib(); }catch(e){ toast(e.message) }
+});
+$("libs").addEventListener("click",async(ev)=>{
+  const sc=ev.target.closest("[data-scan]"); if(sc){ scanDir(sc.dataset.scan); return; }
+  const t=ev.target.closest("[data-tog],[data-del],[data-ren]"); if(!t) return;
+  const id=+(t.dataset.tog||t.dataset.del||t.dataset.ren), l=state.libraries.find(x=>x.id===id); if(!l) return;
+  try{
+    if(t.dataset.del){ if(!confirm(`Retirer la bibliothèque « ${l.name} » ? Aucun fichier ne sera supprimé.`)) return;
+      const r=await api(`/api/libraries/${id}`,{method:"DELETE"}); toast(r.message); }
+    else { let name=l.name, enabled=l.enabled;
+      if(t.dataset.ren){ const n=prompt("Nouveau nom", l.name); if(!n) return; name=n; } else enabled=!l.enabled;
+      await api(`/api/libraries/${id}`,{method:"PUT",body:JSON.stringify({name, kind:l.kind, enabled})}); }
+    state.libStamp=""; pollLib();
+  }catch(e){ toast(e.message) }
+});
+
+/* ---------- view switch ---------- */
+function showView(){
+  const stats = location.hash === "#stats";
+  $("dashview").hidden = stats; $("statsview").hidden = !stats;
+  document.querySelectorAll("[data-view]").forEach(a=>a.classList.toggle("on", (a.dataset.view==="stats")===stats));
+  if (stats) loadStats();
+}
+window.addEventListener("hashchange", showView);
+
+/* ---------- statistics ---------- */
+const sx = { data:null, open:new Set(), sort:"gain" };
+async function loadStats(){
+  try{ sx.data = await api("/api/stats"); renderStats(); }catch(e){ toast(e.message) }
+  clearTimeout(sx.t); if (location.hash==="#stats") sx.t=setTimeout(loadStats, 15000);
+}
+const gainOf = (e)=> e.status==="done" && e.in_size>e.out_size ? e.in_size-e.out_size : 0;
+function fmtDate(s){ return s? new Date(s*1000).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit",year:"2-digit"}) : "avant le suivi"; }
+/* library → folders → files; a folder holding a single file collapses into it */
+function buildTree(){
+  const libs=new Map(sx.data.libraries.map(l=>[l.id,l])), roots=new Map();
+  const node=(key,label,path)=>({ key, label, path, kids:new Map(), files:[], in:0, out:0, gain:0, n:0 });
+  for (const e of sx.data.entries){
+    const lib=libs.get(e.library), rk="L"+e.library;
+    if (!roots.has(rk)) roots.set(rk, node(rk, lib? lib.name : "Hors bibliothèque", lib? lib.path : ""));
+    let cur=roots.get(rk);
+    const parts=e.rel.split("/").filter(Boolean); parts.pop();
+    for (const p of parts){ const k=cur.key+"/"+p; if (!cur.kids.has(k)) cur.kids.set(k, node(k, p, cur.path? cur.path+"/"+p : "")); cur=cur.kids.get(k); }
+    cur.files.push(e);
+  }
+  const sum=(n)=>{ for (const k of n.kids.values()) sum(k);
+    const ks=[...n.kids.values()];
+    n.in = n.files.reduce((a,e)=>a+e.in_size,0) + ks.reduce((a,k)=>a+k.in,0);
+    n.out = n.files.reduce((a,e)=>a+(e.status==="done"?e.out_size:e.in_size),0) + ks.reduce((a,k)=>a+k.out,0);
+    n.gain = n.files.reduce((a,e)=>a+gainOf(e),0) + ks.reduce((a,k)=>a+k.gain,0);
+    n.n = n.files.length + ks.reduce((a,k)=>a+k.n,0); };
+  for (const r of roots.values()) sum(r);
+  return [...roots.values()];
+}
+function sortItems(list, depth=0){
+  if (depth>=2) return list.sort((a,b)=>a.label.localeCompare(b.label,"fr",{numeric:true}));
+  const by={ gain:(a,b)=>b.gain-a.gain, name:(a,b)=>a.label.localeCompare(b.label,"fr",{numeric:true}), pct:(a,b)=>(b.gain/(b.in||1))-(a.gain/(a.in||1)) }[sx.sort];
+  return list.sort(by);
+}
+const pctTxt=(g,i)=> i? Math.round(g/i*100)+" %" : "—";
+function trFolder(k, depth, open, key){
+  return `<tr class="tf${depth===0?" root":""}" data-key="${esc(key||k.key)}"><td style="padding-left:${10+depth*20}px"><span class="tw">${open?"▾":"▸"}</span> ${esc(k.label)}
+    ${k.path? `<button class="scan-dir" data-scan="${esc(k.path)}" title="Analyser ce dossier">analyser</button>`:""}</td>
+    <td class="r dim">${k.n}</td><td class="r dim">${fmtSize(k.in)}</td><td class="r dim">${fmtSize(k.out)}</td>
+    <td class="r save">${k.gain? "−"+fmtSize(k.gain):"—"}</td><td class="r">${pctTxt(k.gain,k.in)}</td><td class="r dim hide-sm"></td></tr>`;
+}
+function trFile(e, label, depth){
+  const g=gainOf(e);
+  return `<tr class="tl"><td style="padding-left:${10+depth*20+16}px" title="${esc(e.rel)}">${esc(label)}${e.status==="skipped"?` <span class="dim">(ignoré)</span>`:""}</td>
+    <td class="r dim">${CODEC[e.codec]||esc(e.codec)}</td><td class="r dim">${fmtSize(e.in_size)}</td>
+    <td class="r dim">${e.status==="done"? fmtSize(e.out_size) : "—"}</td><td class="r save">${g? "−"+fmtSize(g):"—"}</td>
+    <td class="r">${pctTxt(g,e.in_size)}</td><td class="r dim hide-sm">${fmtDate(e.finished_at)}</td></tr>`;
+}
+function rowsOf(n, depth, out){
+  const items=[];
+  for (const k of n.kids.values()){
+    if (k.kids.size===0 && k.files.length===1) items.push({ file:k.files[0], label:k.label, gain:gainOf(k.files[0]), in:k.files[0].in_size });
+    else items.push({ folder:k, label:k.label, gain:k.gain, in:k.in });
+  }
+  for (const f of n.files) items.push({ file:f, label:f.name, gain:gainOf(f), in:f.in_size });
+  for (const it of sortItems(items, depth)){
+    if (it.folder){ const k=it.folder, open=sx.open.has(k.key); out.push(trFolder(k, depth, open)); if (open) rowsOf(k, depth+1, out); }
+    else out.push(trFile(it.file, it.label, depth));
+  }
+}
+function renderStats(){
+  const d=sx.data, done=d.entries.filter(e=>e.status==="done");
+  const total=done.reduce((a,e)=>a+gainOf(e),0), before=done.reduce((a,e)=>a+e.in_size,0);
+  const best=done.reduce((m,e)=> !m || gainOf(e)>gainOf(m)? e : m, null);
+  $("k-total").textContent = fmtSize(total);
+  $("k-files").textContent = done.length;
+  $("k-pct").textContent = before? Math.round(total/before*100)+" %" : "—";
+  $("k-best").textContent = best? fmtSize(gainOf(best)) : "—";
+  $("k-bestname").textContent = best? best.name : "";
+  renderChart(done); renderPies();
+  const roots=sortItems(buildTree().map(r=>({ folder:r, label:r.label, gain:r.gain, in:r.in })));
+  const out=[];
+  for (const it of roots){ const r=it.folder, key="closed:"+r.key, open=!sx.open.has(key); out.push(trFolder(r,0,open,key)); if (open) rowsOf(r,1,out); }
+  $("treebody").innerHTML = out.join("") || `<tr><td colspan="7" class="empty">Aucune conversion terminée pour l'instant.</td></tr>`;
+}
+function renderChart(done){
+  const box=$("chart"), W=820, H=240, L=56, R=14, T=14, B=30;
+  const pts=done.map(e=>({ t:e.finished_at||0, g:gainOf(e) })).sort((a,b)=>a.t-b.t);
+  if (!pts.length){ box.innerHTML=`<div class="empty">La courbe apparaîtra après la première conversion.</div>`; return; }
+  const known=pts.filter(p=>p.t>0), t1=known.length? known[known.length-1].t : Date.now()/1000;
+  let t0=known.length? known[0].t : t1-86400;
+  if (pts.some(p=>p.t===0)) t0=Math.min(t0, t1-86400);
+  if (t1-t0<3600) t0=t1-86400;
+  let acc=0; const series=[{t:t0, v:0}];
+  for (const p of pts){ acc+=p.g; series.push({ t:p.t||t0, v:acc }); }
+  const now=Math.max(t1, Date.now()/1000); series.push({ t:now, v:acc });
+  const span=now-t0||1, max=acc||1, x=(t)=>L+(t-t0)/span*(W-L-R), y=(v)=>H-B-v/max*(H-T-B);
+  let path=`M${x(series[0].t)},${y(0)}`;
+  for (let i=1;i<series.length;i++) path+=` H${x(series[i].t).toFixed(1)} V${y(series[i].v).toFixed(1)}`;
+  const gb=max/1073741824, step=[0.1,0.25,0.5,1,2,5,10,20,50,100,200,500,1000,2000].find(s=>gb/s<=5)||5000;
+  let grid=""; for (let v=0; v<=gb+1e-9; v+=step){ const yy=y(v*1073741824); grid+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" class="gl"/><text x="${L-8}" y="${yy+4}" text-anchor="end" class="ax">${(+v.toFixed(2)).toString().replace(".",",")} Go</text>`; }
+  let xl=""; for (let i=0;i<=4;i++){ const t=t0+span*i/4; xl+=`<text x="${x(t)}" y="${H-8}" text-anchor="${i===0?"start":i===4?"end":"middle"}" class="ax">${new Date(t*1000).toLocaleDateString("fr-FR",{day:"2-digit",month:"short"})}</text>`; }
+  let dots=""; acc=0;
+  for (const p of pts){ acc+=p.g; dots+=`<circle cx="${x(p.t||t0)}" cy="${y(acc)}" r="3" class="dot"><title>${fmtDate(p.t)} · total ${fmtSize(acc)}</title></circle>`; }
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Espace gagné cumulé : ${fmtSize(max)}">${grid}${xl}<path d="${path} V${y(0)} Z" class="area"/><path d="${path}" class="line" fill="none"/>${dots}</svg>`;
+}
+function pieFam(c){ c=(c||"").toLowerCase(); if(c==="h264") return "h264"; if(c==="hevc"||c==="h265") return "hevc"; if(c==="av1") return "av1"; if(c==="av2") return "av2"; if(!c||c==="?") return "unknown"; return "other"; }
+const PIE_LABEL={ h264:"H.264", hevc:"H.265", av1:"AV1", av2:"AV2", other:"Anciens codecs", unknown:"Inconnu", left:"Reste", saved:"Gagné" };
+function pieColor(k){ return getComputedStyle(document.documentElement).getPropertyValue("--pie-"+k).trim() || "#888"; }
+function groupShares(list){ const m=new Map();
+  for (const s of list||[]){ const f=pieFam(s.codec), g=m.get(f)||{key:f, bytes:0, files:0}; g.bytes+=s.bytes; g.files+=s.files; m.set(f,g); }
+  return [...m.values()].sort((a,b)=>b.bytes-a.bytes); }
+function drawDonut(id, parts, center, sub){
+  const total=parts.reduce((a,p)=>a+p.bytes,0), box=$(id), leg=$(id+"-leg");
+  if (!total){ box.innerHTML=`<div class="pie-empty">—</div>`; leg.innerHTML=""; return; }
+  const R=62, C=2*Math.PI*R; let off=0, segs="";
+  for (const p of parts){ if(!p.bytes) continue; const len=p.bytes/total*C;
+    segs+=`<circle r="${R}" cx="80" cy="80" fill="none" stroke="${pieColor(p.key)}" stroke-width="26" stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 80 80)" class="seg"><title>${PIE_LABEL[p.key]||p.key} · ${fmtSize(p.bytes)} · ${Math.round(p.bytes/total*100)} %</title></circle>`;
+    off+=len; }
+  box.innerHTML=`<svg viewBox="0 0 160 160" role="img" aria-label="${esc(center)}"><circle r="${R}" cx="80" cy="80" fill="none" class="pie-track" stroke-width="26"/>${segs}<text x="80" y="78" text-anchor="middle" class="pie-c">${esc(center)}</text><text x="80" y="96" text-anchor="middle" class="pie-s">${esc(sub)}</text></svg>`;
+  leg.innerHTML=parts.filter(p=>p.bytes).map(p=>`<li><i style="background:${pieColor(p.key)}"></i><span>${PIE_LABEL[p.key]||p.key}</span><b>${fmtSize(p.bytes)}</b><em>${Math.round(p.bytes/total*100)} %</em></li>`).join("");
+}
+function renderPies(){
+  const d=sx.data, before=groupShares(d.codecs_before), now=groupShares(d.codecs_now);
+  const tb=before.reduce((a,p)=>a+p.bytes,0), tn=now.reduce((a,p)=>a+p.bytes,0);
+  drawDonut("pie-before", before, fmtSize(tb), `${before.reduce((a,p)=>a+p.files,0)} fichiers`);
+  drawDonut("pie-now", now, fmtSize(tn), tb>tn? `−${fmtSize(tb-tn)}` : "aucun gain");
+  const done=d.entries.filter(e=>e.status==="done"), din=done.reduce((a,e)=>a+e.in_size,0), dout=done.reduce((a,e)=>a+e.out_size,0);
+  drawDonut("pie-conv", [{key:"left", bytes:dout}, {key:"saved", bytes:Math.max(0,din-dout)}], din? `−${Math.round((din-dout)/din*100)} %` : "—", `${done.length} convertis`);
+}
+$("treebody").addEventListener("click",(ev)=>{
+  const sc=ev.target.closest("[data-scan]"); if(sc){ ev.stopPropagation(); scanDir(sc.dataset.scan); return; }
+  const tr=ev.target.closest("tr.tf"); if(!tr) return;
+  const k=tr.dataset.key; if (sx.open.has(k)) sx.open.delete(k); else sx.open.add(k); renderStats();
+});
+document.querySelectorAll("[data-ssort]").forEach(b=>b.addEventListener("click",()=>{ sx.sort=b.dataset.ssort;
+  document.querySelectorAll("[data-ssort]").forEach(x=>x.classList.toggle("on",x===b)); renderStats(); }));
+$("expandall").addEventListener("click",()=>{
+  const roots=buildTree(), walk=(n)=>{ sx.open.add(n.key); for(const k of n.kids.values()) walk(k); };
+  const anyClosedInside = roots.some(r=>{ let c=false; const w=(n)=>{ for(const k of n.kids.values()){ if(!sx.open.has(k.key)) c=true; w(k); } }; w(r); return c || sx.open.has("closed:"+r.key); });
+  sx.open.clear();
+  if (anyClosedInside){ for(const r of roots) for(const k of r.kids.values()) walk(k); } else { for(const r of roots) sx.open.add("closed:"+r.key); }
+  renderStats();
+});
+
+/* ---------- themes: one CSS file each ---------- */
+const th = { list:[], def:"aero", editing:null, cache:{} };
+function cookieTheme(){ const m=document.cookie.match(/(?:^|;\s*)aeroflow_theme=([^;]+)/); return m? decodeURIComponent(m[1]) : ""; }
+function currentTheme(){ const c=cookieTheme(); return th.list.some(t=>t.id===c)? c : th.def; }
+async function loadThemes(){ try{ const v=await api("/api/themes"); th.list=v.themes; th.def=v.default; }catch(e){} renderThemeMenu(); }
+function useTheme(id){
+  document.cookie = `aeroflow_theme=${encodeURIComponent(id)}; path=/; max-age=31536000; SameSite=Lax`;
+  $("theme-css").href = `/themes/${encodeURIComponent(id)}?v=${Date.now()}`;
+  renderThemeMenu(); setTimeout(()=>{ if(sx.data) renderStats(); }, 150);
+}
+function renderThemeMenu(){
+  const cur=currentTheme();
+  $("thememenu").innerHTML = th.list.map(t=>`<button data-use="${esc(t.id)}" class="${t.id===cur?"cur":""}">${esc(t.name)}${t.builtin?"":` <span class="tag-perso">perso</span>`}</button>`).join("")
+    + `<div class="sep"></div><button data-manage="1">Gérer les thèmes…</button>`;
+}
+async function themeCss(id){ if (th.cache[id]!=null) return th.cache[id]; const t=await api(`/api/themes/${encodeURIComponent(id)}`); th.cache[id]=t.css; return t.css; }
+function renderThemeList(){
+  const cur=currentTheme();
+  $("tm-list").innerHTML = th.list.map(t=>`<div class="titem"><b>${esc(t.name)}</b><span class="hint">${t.builtin?"intégré":"perso"} · ${fmtSize(t.size)}${t.id===cur?" · utilisé":""}</span>
+    <button class="btn small" data-tuse="${esc(t.id)}">Utiliser</button>
+    <button class="btn ghost small" data-tdup="${esc(t.id)}">Dupliquer</button>
+    <button class="btn ghost small" data-tdl="${esc(t.id)}">Télécharger</button>
+    ${t.builtin? "" : `<button class="btn ghost small" data-tedit="${esc(t.id)}">Modifier</button><button class="btn danger small" data-tdel="${esc(t.id)}">Supprimer</button>`}</div>`).join("")
+    + `<div><button class="btn good small" data-tnew="1">+ Nouveau thème</button></div>`;
+  $("tm-from").innerHTML = `<option value="">Partir de…</option><option value="__vars">Variables seules (minimal)</option>` + th.list.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
+}
+const VARS_TEMPLATE = `/* Mon thème : redéfinissez les variables du style de base. */
+:root {
+  --bg: #101418;
+  --bg-image: none;
+  --fg: #e8edf2;
+  --muted: #9aa8b5;
+  --faint: #6b7a88;
+  --accent: #ff5e90;
+  --accent-fg: #ffffff;
+  --ok: #4cd38a;
+  --warn: #f2b84b;
+  --danger: #ff5a6a;
+  --card-bg: #182028;
+  --card-border: #263240;
+  --rule: #222c37;
+  --radius: 14px;
+  --shadow: 0 6px 24px rgba(0,0,0,.35);
+  --font: "Segoe UI", system-ui, sans-serif;
+  --font-title: var(--font);
+  --pie-track: #222c37;
+}
+`;
+function openEditor(id, name, css){
+  th.editing=id; $("tm-editor").hidden=false; $("tm-name").value=name; $("tm-css").value=css; $("tm-from").value=""; preview();
+  $("tm-css").focus();
+}
+function preview(){
+  let st=$("theme-preview");
+  if (!$("tm-live").checked || $("tm-editor").hidden){ if(st) st.remove(); $("theme-css").disabled=false; return; }
+  if (!st){ st=document.createElement("style"); st.id="theme-preview"; document.head.appendChild(st); }
+  st.textContent=$("tm-css").value; $("theme-css").disabled=true;
+}
+function closeEditor(){ th.editing=null; $("tm-editor").hidden=true; preview(); }
+$("themebtn").addEventListener("click",(ev)=>{ ev.stopPropagation(); $("thememenu").hidden=!$("thememenu").hidden; });
+document.addEventListener("click",(ev)=>{ if(!ev.target.closest("#theme-slot")) $("thememenu").hidden=true; });
+$("thememenu").addEventListener("click",(ev)=>{
+  const u=ev.target.closest("[data-use]"), m=ev.target.closest("[data-manage]");
+  if(u){ useTheme(u.dataset.use); $("thememenu").hidden=true; }
+  if(m){ $("thememenu").hidden=true; renderThemeList(); closeEditor(); $("thememgr").hidden=false; }
+});
+$("tm-close").addEventListener("click",()=>{ closeEditor(); $("thememgr").hidden=true; });
+$("tm-list").addEventListener("click",async(ev)=>{
+  const b=ev.target.closest("button"); if(!b) return; const d=b.dataset;
+  try{
+    if(d.tuse){ closeEditor(); useTheme(d.tuse); renderThemeList(); }
+    if(d.tnew){ openEditor(null, "Mon thème", VARS_TEMPLATE); }
+    if(d.tdup){ const t=th.list.find(x=>x.id===d.tdup); openEditor(null, `${t.name} (copie)`, await themeCss(d.tdup)); }
+    if(d.tedit){ const t=th.list.find(x=>x.id===d.tedit); delete th.cache[d.tedit]; openEditor(d.tedit, t.name, await themeCss(d.tedit)); }
+    if(d.tdl){ const t=th.list.find(x=>x.id===d.tdl), css=await themeCss(d.tdl);
+      const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([css],{type:"text/css"})); a.download=`aeroflow-${t.id}.css`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
+    if(d.tdel){ const t=th.list.find(x=>x.id===d.tdel); if(!confirm(`Supprimer le thème « ${t.name} » ?`)) return;
+      const r=await api(`/api/themes/${encodeURIComponent(d.tdel)}`,{method:"DELETE"}); toast(r.message); delete th.cache[d.tdel];
+      if(currentTheme()===d.tdel) useTheme(th.def); await loadThemes(); renderThemeList(); }
+  }catch(e){ toast(e.message) }
+});
+$("tm-from").addEventListener("change",async()=>{ const v=$("tm-from").value; if(!v) return;
+  if ($("tm-css").value.trim() && !confirm("Remplacer le CSS en cours d'édition ?")){ $("tm-from").value=""; return; }
+  try{ $("tm-css").value = v==="__vars"? VARS_TEMPLATE : await themeCss(v); preview(); }catch(e){ toast(e.message) } });
+$("tm-file").addEventListener("change",async()=>{ const f=$("tm-file").files[0]; if(!f) return;
+  $("tm-css").value=await f.text(); if(!$("tm-name").value.trim() || $("tm-name").value==="Mon thème") $("tm-name").value=f.name.replace(/\.css$/i,""); preview(); $("tm-file").value=""; });
+let pvT; $("tm-css").addEventListener("input",()=>{ clearTimeout(pvT); pvT=setTimeout(preview,250); });
+$("tm-css").addEventListener("keydown",(ev)=>{ if(ev.key==="Tab"){ ev.preventDefault(); const t=ev.target, s=t.selectionStart; t.setRangeText("  ", s, t.selectionEnd, "end"); } });
+$("tm-live").addEventListener("change",preview);
+$("tm-reset").addEventListener("click",closeEditor);
+$("tm-save").addEventListener("click",async()=>{
+  const body=JSON.stringify({ name:$("tm-name").value, css:$("tm-css").value });
+  try{
+    let id=th.editing;
+    if (id){ const r=await api(`/api/themes/${encodeURIComponent(id)}`,{method:"PUT",body}); toast(r.message); }
+    else { const r=await api("/api/themes",{method:"POST",body}); id=r.id; toast(`Thème « ${r.name} » créé`); }
+    delete th.cache[id]; closeEditor(); await loadThemes(); useTheme(id); renderThemeList();
+  }catch(e){ toast(e.message) }
+});
+document.addEventListener("keydown",(ev)=>{ if(ev.key==="Escape" && !$("thememgr").hidden){ closeEditor(); $("thememgr").hidden=true; } });
+
+renderQ(); pollInfo(); pollLib(); pollJobs(); showView(); loadThemes();
 </script>
 </body>
 </html>

@@ -1,4 +1,9 @@
-# CPU seul. Ajoutez un fichier GPU :
+# AeroFlow dans une stack *arr.
+# Montez le même dossier racine que Sonarr / Radarr (guide TRaSH : /data),
+# puis ajoutez vos bibliothèques (ex. /data/media/movies, /data/media/tv)
+# depuis l'interface. Aucune bibliothèque n'est à déclarer ici.
+#
+# GPU :
 #   NVIDIA      : docker compose -f docker-compose.yml -f docker-compose.nvidia.yml up -d
 #   Intel / AMD : docker compose -f docker-compose.yml -f docker-compose.vaapi.yml up -d
 services:
@@ -10,9 +15,12 @@ services:
     ports:
       - "8080:8080"
     volumes:
-      - ${MEDIA_PATH:-./media}:/media     # votre dossier films / séries
-      - ./config:/config                  # historique des conversions
+      - ${DATA_ROOT:-/data}:/data     # même montage que Sonarr / Radarr
+      - ./config:/config              # base SQLite (bibliothèques, historique)
     environment:
+      - PUID=1000                     # mêmes valeurs que vos autres conteneurs *arr
+      - PGID=1000
+      - UMASK=002
       - TZ=Europe/Paris
-      # - AEROFLOW_DISABLE_GPU=1          # forcer les encodeurs logiciels
-      # - AEROFLOW_THEME=blood            # interface Blood sur / (sinon Frutiger Aero)
+      # - AEROFLOW_THEME=blood        # thème par défaut (chaque navigateur peut en choisir un autre)
+      # - AEROFLOW_DISABLE_GPU=1      # forcer les encodeurs logiciels

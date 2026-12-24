@@ -13,6 +13,67 @@ fn stats_of(jobs: Vec<Job>) -> Stats {
     s
 }
 
+/// Adds a library after checking its folder: inside the browse root, an
+/// existing directory, and not inside (or around) another library, which would
+/// list the same videos twice.
+fn add_library(st: std.sync.Shared<std.sync.Mutex<State>>, body: NewLibrary) -> (u16, Ack) needs { std.sys.Fs } {
+    let root = std.sync.Shared.with_mutex(st, { s => s.browse_root.clone() })
+    let path = clean_path(body.path)
+    if !is_within(path, root) {
+        return (400, ack(false, "Le dossier doit être dans $root", 0))
+    }
+    let is_dir = try { std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))?.kind is .Dir } catch {
+        std.sys.IoError { .. } => false,
+    }
+    if !is_dir { return (400, ack(false, "Dossier introuvable dans le conteneur : $path", 0)) }
+    let typed = body.name.trim()
+    let name = if typed != "" { typed } else {
+        let leaf = path.rfind("/") ?? 0
+        let v: view str = path[leaf + 1..path.len()]
+        if v.len() == 0 { "Médias" } else { v.to_owned() }
+    }
+    let kind = valid_kind(body.kind)
+    std.sync.Shared.with_mutex(st, { mut s =>
+        let clash = s.libraries.find({ l => is_within(path, l.path) || is_within(l.path, path) })
+        if clash is .Some(l) {
+            return (409, ack(false, "Ce dossier chevauche la bibliothèque « ${l.name} » (${l.path})", 0))
+        }
+        let id = s.next_lib_id
+        s.next_lib_id = id + 1
+        s.libraries.push(Library { id, name: name.clone(), path: path.clone(), kind: kind.clone(), enabled: true })
+        s.libs_dirty = true
+        request_scan(mut s, path)
+        (201, ack(true, "Bibliothèque « $name » ajoutée, analyse lancée", id))
+    })
+}
+
+/// Lists the sub-folders of `path` (kept inside the browse root).
+fn browse(st: std.sync.Shared<std.sync.Mutex<State>>, wanted: str) -> BrowseView needs { std.sys.Fs } {
+    let root = std.sync.Shared.with_mutex(st, { s => s.browse_root.clone() })
+    let asked = clean_path(if wanted.trim() == "" { root.clone() } else { wanted.clone() })
+    let path = if is_within(asked, root) { asked } else { root.clone() }
+    let entries = try { std.sys.Fs.list(path)? } catch { std.sys.IoError { .. } => Vec.new<std.sys.DirEntry>() }
+    let dirs = Vec.new<DirEntryView>()
+    let videos: u64 = 0
+    for e in entries {
+        if e.name.starts_with(".") || e.name.starts_with("@") { continue }
+        let full = std.path.join(path, e.name)
+        let kind = if e.kind is .Symlink {
+            (try { std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(full))?.kind } catch {
+                std.sys.IoError { .. } => std.sys.FileKind.Other,
+            })
+        } else { e.kind }
+        if kind is .Dir {
+            dirs.push(DirEntryView { name: e.name.clone(), path: full })
+        } else if is_video_name(e.name) {
+            videos = videos + 1
+        }
+    }
+    dirs.sort_by({ (a: DirEntryView, b: DirEntryView) -> Ordering => std.text.cmp(lower(a.name), lower(b.name)) })
+    let parent = if path == root { "" } else { clean_path(std.path.parent(path) ?? root) }
+    BrowseView { path, parent, root, dirs, videos_here: videos }
+}
+
 /// Answers `body` as UTF-8 text with content type `ct`.
 fn with_type(status: u16, body: str, ct: str) -> http.Response {
     http.Response.text(status, body.clone()).with_content_type(ct)
@@ -20,7 +81,32 @@ fn with_type(status: u16, body: str, ct: str) -> http.Response {
 
 /// The HTTP API and the web page. Long work never runs here: handlers only
 /// read or flag shared state, and the scanner / worker threads act on it.
-layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, home: str, aero: str, blood: str): http.App {
+fn theme_infos(themes: Vec<Theme>) -> Vec<ThemeInfo> {
+    let out = Vec.with_capacity<ThemeInfo>(themes.len())
+    for th in themes { out.push(ThemeInfo { id: th.id.clone(), name: th.name.clone(), builtin: th.builtin, size: th.css.len() }) }
+    out
+}
+
+/// Checks a custom theme before saving it.
+fn theme_problem(input: ThemeInput) -> str {
+    let name = input.name.trim()
+    if name == "" { return "Donnez un nom au thème" }
+    if name.len() > 60 { return "Nom trop long (60 caractères au plus)" }
+    if input.css.trim() == "" { return "Le CSS est vide" }
+    if input.css.len() > 512 * 1024 { return "CSS trop gros (512 Ko au plus)" }
+    ""
+}
+
+/// The CSS of theme `id`, or of the default theme when `id` is unknown.
+fn theme_css(st: std.sync.Shared<std.sync.Mutex<State>>, id: str) -> str {
+    std.sync.Shared.with_mutex(st, { s =>
+        let hit = s.themes.find({ t => t.id == id })
+        let th = hit ?? (s.themes.find({ t => t.id == s.default_theme }) ?? s.themes[0].clone())
+        th.css
+    })
+}
+
+layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs { std.sys.Fs } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
         b.add(.Get, "/", 0)?
         b.add(.Get, "/api/info", 1)?
@@ -32,25 +118,96 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, home: str, aero: str, bloo
         b.add(.Post, "/api/jobs/{id}/retry", 7)?
         b.add(.Post, "/api/jobs/clear", 8)?
         b.add(.Get, "/healthz", 9)?
-        b.add(.Get, "/aero", 10)?
-        b.add(.Get, "/blood", 11)?
+        b.add(.Get, "/theme.css", 10)?
+        b.add(.Get, "/themes/{id}", 22)?
+        b.add(.Get, "/api/themes", 11)?
+        b.add(.Get, "/api/themes/{id}", 18)?
+        b.add(.Post, "/api/themes", 19)?
+        b.add(.Put, "/api/themes/{id}", 20)?
+        b.add(.Delete, "/api/themes/{id}", 21)?
+        b.add(.Get, "/api/libraries", 12)?
+        b.add(.Post, "/api/libraries", 13)?
+        b.add(.Put, "/api/libraries/{id}", 14)?
+        b.add(.Delete, "/api/libraries/{id}", 15)?
+        b.add(.Post, "/api/browse", 16)?
+        b.add(.Get, "/api/stats", 17)?
     }
 
     fn handle(mut req: http.Request) -> http.Response {
         if http.unmatched_response(req) is .Some(answer) { return answer }
         match req.route_id {
-            0 | 10 | 11 => {
-                let page = if req.route_id == 10 { aero } else if req.route_id == 11 { blood } else { home }
-                with_type(200, page, "text/html; charset=utf-8").with_header("Cache-Control", "no-store")
+            0 => with_type(200, page, "text/html; charset=utf-8").with_header("Cache-Control", "no-store"),
+            // The theme chosen in this browser (cookie), else the default one.
+            10 => with_type(200, theme_css(st, cookie_theme(req.header("Cookie") ?? "")), "text/css; charset=utf-8")
+                .with_header("Cache-Control", "no-store"),
+            22 => with_type(200, theme_css(st, req.param(0) ?? ""), "text/css; charset=utf-8")
+                .with_header("Cache-Control", "no-store"),
+            11 => {
+                let v = std.sync.Shared.with_mutex(st, { s => ThemesView { themes: theme_infos(s.themes), default: s.default_theme.clone() } })
+                http.Response.json(200, v)
+            }
+            18 => {
+                let id = req.param(0) ?? ""
+                let th = std.sync.Shared.with_mutex(st, { s => s.themes.find({ t => t.id == id }) })
+                if th is .Some(t) { http.Response.json(200, t) } else { http.Response.json(404, ack(false, "Thème introuvable", 0)) }
+            }
+            19 => {
+                let body = try { req.json<ThemeInput>()? } catch { http.Answered { answer } => return answer }
+                let problem = theme_problem(body)
+                if problem != "" { return http.Response.json(400, ack(false, problem, 0)) }
+                let id = std.sync.Shared.with_mutex(st, { mut s =>
+                    let n = s.next_theme_n
+                    s.next_theme_n = n + 1
+                    let id = "perso-$n"
+                    s.themes.push(Theme { id: id.clone(), name: body.name.trim(), builtin: false, css: body.css.clone() })
+                    s.themes_dirty = true
+                    id
+                })
+                http.Response.json(201, ThemeInfo { id, name: body.name.trim(), builtin: false, size: body.css.len() })
+            }
+            20 | 21 => {
+                let id = req.param(0) ?? ""
+                let deleting = req.route_id == 21
+                let body = if deleting { ThemeInput { name: "x", css: "x" } } else {
+                    try { req.json<ThemeInput>()? } catch { http.Answered { answer } => return answer }
+                }
+                let problem = theme_problem(body)
+                if problem != "" { return http.Response.json(400, ack(false, problem, 0)) }
+                let (status, msg): (u16, str) = std.sync.Shared.with_mutex(st, { mut s =>
+                    let th = s.themes.find({ t => t.id == id })
+                    if th is .Some(t) {
+                        if t.builtin {
+                            (403u16, "Les thèmes intégrés ne se modifient pas : dupliquez-le pour créer le vôtre")
+                        } else if deleting {
+                            s.themes.retain({ x => x.id != id })
+                            s.themes_dirty = true
+                            (200u16, "Thème « ${t.name} » supprimé")
+                        } else {
+                            for x in mut s.themes {
+                                if x.id == id {
+                                    x.name = body.name.trim()
+                                    x.css = body.css.clone()
+                                }
+                            }
+                            s.themes_dirty = true
+                            (200u16, "Thème « ${body.name.trim()} » enregistré")
+                        }
+                    } else {
+                        (404u16, "Thème introuvable")
+                    }
+                })
+                http.Response.json(status, ack(status == 200, msg, 0))
             }
             1 => {
                 let v = std.sync.Shared.with_mutex(st, { s => InfoView {
-                    version: "0.1.0",
-                    media_dir: s.media_dir.clone(),
+                    version: "0.2.0",
+                    browse_root: s.browse_root.clone(),
                     ffmpeg_version: s.ffmpeg_version.clone(),
                     encoders_ready: s.encoders_ready,
                     gpu_nvidia: s.gpu_nvidia,
                     gpu_dri: s.gpu_dri,
+                    gpu_nvidia_name: s.gpu_nvidia_name.clone(),
+                    gpu_dri_name: s.gpu_dri_name.clone(),
                     database: db_path(s.data_dir),
                     db_error: s.db_error.clone(),
                     encoders: s.encoders.clone(),
@@ -59,7 +216,7 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, home: str, aero: str, bloo
             }
             2 => {
                 let v = std.sync.Shared.with_mutex(st, { s => LibraryView {
-                    media_dir: s.media_dir.clone(),
+                    libraries: s.libraries.clone(),
                     scanning: s.scanning || s.scan_requested,
                     scan_done: s.scan_done,
                     scan_total: s.scan_total,
@@ -69,8 +226,22 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, home: str, aero: str, bloo
                 http.Response.json(200, v)
             }
             3 => {
-                std.sync.Shared.with_mutex(st, { mut s => s.scan_requested = true })
-                http.Response.json(202, ack(true, "Analyse lancée", 0))
+                let body = if req.body_bytes().len() == 0 { ScanRequest {} } else {
+                    try { req.json<ScanRequest>()? } catch { http.Answered { answer } => return answer }
+                }
+                let scope = if body.path.trim() == "" { "" } else { clean_path(body.path) }
+                let (status, a): (u16, Ack) = std.sync.Shared.with_mutex(st, { mut s =>
+                    if scope == "" {
+                        request_scan(mut s, "")
+                        (202u16, ack(true, "Analyse de toutes les bibliothèques lancée", 0))
+                    } else if s.libraries.find({ l => l.enabled && is_within(scope, l.path) }) is .Some(l) {
+                        request_scan(mut s, scope)
+                        (202, ack(true, "Analyse de ${scope} lancée (bibliothèque « ${l.name} »)", l.id))
+                    } else {
+                        (400, ack(false, "Ce dossier n'est dans aucune bibliothèque active", 0))
+                    }
+                })
+                http.Response.json(status, a)
             }
             4 => {
                 let jobs = std.sync.Shared.with_mutex(st, { s => s.jobs.clone() })
@@ -98,14 +269,18 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, home: str, aero: str, bloo
                             quality: q, preset: body.preset.clone(), replace: body.replace,
                             status: "queued", progress: 0.0, speed: "", in_size: video.size,
                             out_size: 0, duration_s: video.duration_s, message: "En attente",
-                            output: "", elapsed_s: 0, cancel: false,
+                            output: "", elapsed_s: 0, finished_at: 0, src_codec: video.codec.clone(), cancel: false,
                         })
                         count = count + 1
                     }
                     s.jobs_dirty = true
                     count
                 })
-                http.Response.json(201, ack(true, "$added fichier(s) ajouté(s) à la file", added))
+                let encoders = std.sync.Shared.with_mutex(st, { s => s.encoders.clone() })
+                let where = if choose(encoders, body.codec, body.encoder) is .Some(e) {
+                    if e.kind == "cpu" { " : encodage sur le processeur (${e.label})" } else { " : encodage sur le GPU (${e.label})" }
+                } else { " : aucun encodeur disponible pour ce codec" }
+                http.Response.json(201, ack(true, "$added fichier(s) ajouté(s) à la file$where", added))
             }
             6 | 7 => {
                 let id = std.num.parse_u64(req.param(0) ?? "") ?? 0
@@ -147,6 +322,74 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, home: str, aero: str, bloo
                 http.Response.json(200, ack(true, "$removed tâche(s) retirée(s)", removed))
             }
             9 => http.Response.text(200, "ok\n"),
+            12 => {
+                let libs = std.sync.Shared.with_mutex(st, { s => s.libraries.clone() })
+                http.Response.json(200, libs)
+            }
+            13 => {
+                let body = try { req.json<NewLibrary>()? } catch { http.Answered { answer } => return answer }
+                let (status, a) = add_library(st, body)
+                http.Response.json(status, a)
+            }
+            14 => {
+                let id = std.num.parse_u64(req.param(0) ?? "") ?? 0
+                let body = try { req.json<LibraryPatch>()? } catch { http.Answered { answer } => return answer }
+                let hit = std.sync.Shared.with_mutex(st, { mut s =>
+                    let found = false
+                    let rescan = false
+                    for l in mut s.libraries {
+                        if l.id == id {
+                            found = true
+                            if body.name.trim() != "" { l.name = body.name.trim() }
+                            l.kind = valid_kind(body.kind)
+                            if l.enabled != body.enabled { rescan = true }
+                            l.enabled = body.enabled
+                        }
+                    }
+                    if found { s.libs_dirty = true }
+                    if rescan { request_scan(mut s, "") }
+                    found
+                })
+                if hit { http.Response.json(200, ack(true, "Bibliothèque mise à jour", id)) }
+                else { http.Response.json(404, ack(false, "Bibliothèque introuvable", 0)) }
+            }
+            15 => {
+                let id = std.num.parse_u64(req.param(0) ?? "") ?? 0
+                let removed = std.sync.Shared.with_mutex(st, { mut s =>
+                    let before = s.libraries.len()
+                    s.libraries.retain({ l => l.id != id })
+                    let gone = before - s.libraries.len()
+                    if gone > 0 {
+                        s.videos.retain({ v => v.library != id })
+                        s.libs_dirty = true
+                        s.videos_dirty = true
+                    }
+                    gone
+                })
+                if removed > 0 { http.Response.json(200, ack(true, "Bibliothèque retirée (aucun fichier supprimé)", id)) }
+                else { http.Response.json(404, ack(false, "Bibliothèque introuvable", 0)) }
+            }
+            17 => {
+                let v = std.sync.Shared.with_mutex(st, { s =>
+                    let entries = Vec.new<StatEntry>()
+                    for j in s.jobs {
+                        if !(j.status == "done" || j.status == "skipped") { continue }
+                        let lib = s.libraries.find({ l => is_within(j.path, l.path) })
+                        let (lid, rel): (u64, str) = if lib is .Some(l) { (l.id, std.path.relative(l.path, j.path)) } else { (0u64, j.path.clone()) }
+                        entries.push(StatEntry {
+                            id: j.id, library: lid, rel, name: j.name.clone(), codec: j.codec.clone(),
+                            status: j.status.clone(), in_size: j.in_size, out_size: j.out_size, finished_at: j.finished_at,
+                        })
+                    }
+                    let (codecs_now, codecs_before) = codec_shares(s.videos, s.jobs)
+                    StatsView { libraries: s.libraries.clone(), entries, codecs_now, codecs_before }
+                })
+                http.Response.json(200, v)
+            }
+            16 => {
+                let body = try { req.json<BrowseRequest>()? } catch { http.Answered { answer } => return answer }
+                http.Response.json(200, browse(st, body.path))
+            }
             _ => http.Response.text(404, "not found\n"),
         }
     }

@@ -13,10 +13,20 @@ CREATE TABLE IF NOT EXISTS jobs (
     quality INTEGER NOT NULL, preset TEXT NOT NULL, replace_original INTEGER NOT NULL,
     status TEXT NOT NULL, progress REAL NOT NULL, speed TEXT NOT NULL,
     in_size INTEGER NOT NULL, out_size INTEGER NOT NULL, duration_s REAL NOT NULL,
-    message TEXT NOT NULL, output TEXT NOT NULL, elapsed_s INTEGER NOT NULL
+    message TEXT NOT NULL, output TEXT NOT NULL, elapsed_s INTEGER NOT NULL,
+    finished_at INTEGER NOT NULL DEFAULT 0,
+    src_codec TEXT NOT NULL DEFAULT ''
 );
-CREATE TABLE IF NOT EXISTS videos (
-    path TEXT PRIMARY KEY,
+CREATE TABLE IF NOT EXISTS libraries (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL, path TEXT NOT NULL, kind TEXT NOT NULL, enabled INTEGER NOT NULL
+);
+DROP TABLE IF EXISTS videos;
+CREATE TABLE IF NOT EXISTS themes (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, css TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS media (
+    path TEXT PRIMARY KEY, library INTEGER NOT NULL,
     rel TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, mtime INTEGER NOT NULL,
     codec TEXT NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL,
     duration_s REAL NOT NULL, bitrate INTEGER NOT NULL
@@ -59,6 +69,15 @@ pub fn open_db(data_dir: str) -> bsqlite.Database needs { std.sys.Fs } fails { b
     let db = bsqlite.Database.open_rw(db_path(data_dir))?
     errdefer bsqlite.Database.close(move db)
     let _ = db.exec(SCHEMA)?
+    // Databases from 0.1/0.2 have no finished_at column yet.
+    let probe = try db.query("SELECT finished_at FROM jobs LIMIT 1")
+    if probe.is_err() {
+        let _ = db.exec("ALTER TABLE jobs ADD COLUMN finished_at INTEGER NOT NULL DEFAULT 0")?
+    }
+    let probe2 = try db.query("SELECT src_codec FROM jobs LIMIT 1")
+    if probe2.is_err() {
+        let _ = db.exec("ALTER TABLE jobs ADD COLUMN src_codec TEXT NOT NULL DEFAULT ''")?
+    }
     db
 }
 
@@ -69,31 +88,31 @@ pub fn write_jobs(mut db: bsqlite.Database, jobs: Vec<Job>) needs { std.sys.Fs }
         let row: Vec<bsqlite.OwnedVal> = [
             n(j.id), t(j.path), t(j.name), t(j.codec), t(j.encoder), n(j.quality), t(j.preset),
             n(if j.replace { 1 } else { 0 }), t(j.status), r(j.progress), t(j.speed),
-            n(j.in_size), n(j.out_size), r(j.duration_s), t(j.message), t(j.output), n(j.elapsed_s),
+            n(j.in_size), n(j.out_size), r(j.duration_s), t(j.message), t(j.output), n(j.elapsed_s), .Int(j.finished_at), t(j.src_codec),
         ]
         let _ = db.exec_params(
-            "INSERT INTO jobs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.view_of())?
+            "INSERT INTO jobs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.view_of())?
     }
     let _ = db.exec("COMMIT")?
 }
 
 pub fn write_videos(mut db: bsqlite.Database, videos: Vec<Video>) needs { std.sys.Fs } fails { bsqlite.Error } {
     let _ = db.exec("BEGIN")?
-    let _ = db.exec("DELETE FROM videos")?
+    let _ = db.exec("DELETE FROM media")?
     for v in videos {
         if !v.probed { continue }
         let row: Vec<bsqlite.OwnedVal> = [
-            t(v.path), t(v.rel), t(v.name), n(v.size), .Int(v.mtime), t(v.codec),
+            t(v.path), n(v.library), t(v.rel), t(v.name), n(v.size), .Int(v.mtime), t(v.codec),
             n(v.width), n(v.height), r(v.duration_s), n(v.bitrate),
         ]
-        let _ = db.exec_params("INSERT OR REPLACE INTO videos VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.view_of())?
+        let _ = db.exec_params("INSERT OR REPLACE INTO media VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.view_of())?
     }
     let _ = db.exec("COMMIT")?
 }
 
 /// Saved jobs; anything that was running when AeroFlow stopped is queued again.
 pub fn read_jobs(mut db: bsqlite.Database) -> Vec<Job> needs { std.sys.Fs } fails { bsqlite.Error } {
-    let rs = db.query("SELECT id, path, name, codec, encoder, quality, preset, replace_original, status, progress, speed, in_size, out_size, duration_s, message, output, elapsed_s FROM jobs ORDER BY id")?
+    let rs = db.query("SELECT id, path, name, codec, encoder, quality, preset, replace_original, status, progress, speed, in_size, out_size, duration_s, message, output, elapsed_s, finished_at, src_codec FROM jobs ORDER BY id")?
     let jobs = Vec.with_capacity<Job>(rs.len())
     for i in 0..rs.len() {
         let status = cell_text(rs, i, 8)
@@ -107,7 +126,7 @@ pub fn read_jobs(mut db: bsqlite.Database) -> Vec<Job> needs { std.sys.Fs } fail
             speed: cell_text(rs, i, 10), in_size: cell_u64(rs, i, 11), out_size: cell_u64(rs, i, 12),
             duration_s: cell_f64(rs, i, 13),
             message: if interrupted { "Reprise après redémarrage" } else { cell_text(rs, i, 14) },
-            output: cell_text(rs, i, 15), elapsed_s: cell_u64(rs, i, 16), cancel: false,
+            output: cell_text(rs, i, 15), elapsed_s: cell_u64(rs, i, 16), finished_at: cell_i64(rs, i, 17), src_codec: cell_text(rs, i, 18), cancel: false,
         })
     }
     jobs
@@ -115,17 +134,60 @@ pub fn read_jobs(mut db: bsqlite.Database) -> Vec<Job> needs { std.sys.Fs } fail
 
 /// The last scan's results, used as the ffprobe cache on the next scan.
 pub fn read_videos(mut db: bsqlite.Database) -> Vec<Video> needs { std.sys.Fs } fails { bsqlite.Error } {
-    let rs = db.query("SELECT path, rel, name, size, mtime, codec, width, height, duration_s, bitrate FROM videos ORDER BY rel")?
+    let rs = db.query("SELECT path, rel, name, size, mtime, codec, width, height, duration_s, bitrate, library FROM media ORDER BY rel")?
     let videos = Vec.with_capacity<Video>(rs.len())
     for i in 0..rs.len() {
         videos.push(Video {
             path: cell_text(rs, i, 0), rel: cell_text(rs, i, 1), name: cell_text(rs, i, 2),
             size: cell_u64(rs, i, 3), mtime: cell_i64(rs, i, 4), codec: cell_text(rs, i, 5),
             width: cell_u64(rs, i, 6), height: cell_u64(rs, i, 7), duration_s: cell_f64(rs, i, 8),
-            bitrate: cell_u64(rs, i, 9), probed: true,
+            bitrate: cell_u64(rs, i, 9), library: cell_u64(rs, i, 10), probed: true,
         })
     }
     videos
+}
+
+/// Custom themes only: built-in ones live in the web folder.
+pub fn write_themes(mut db: bsqlite.Database, themes: Vec<Theme>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = db.exec("BEGIN")?
+    let _ = db.exec("DELETE FROM themes")?
+    for th in themes {
+        if th.builtin { continue }
+        let row: Vec<bsqlite.OwnedVal> = [t(th.id), t(th.name), t(th.css)]
+        let _ = db.exec_params("INSERT INTO themes VALUES (?, ?, ?)", row.view_of())?
+    }
+    let _ = db.exec("COMMIT")?
+}
+
+pub fn read_themes(mut db: bsqlite.Database) -> Vec<Theme> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let rs = db.query("SELECT id, name, css FROM themes ORDER BY id")?
+    let out = Vec.with_capacity<Theme>(rs.len())
+    for i in 0..rs.len() {
+        out.push(Theme { id: cell_text(rs, i, 0), name: cell_text(rs, i, 1), builtin: false, css: cell_text(rs, i, 2) })
+    }
+    out
+}
+
+pub fn write_libraries(mut db: bsqlite.Database, libs: Vec<Library>) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = db.exec("BEGIN")?
+    let _ = db.exec("DELETE FROM libraries")?
+    for l in libs {
+        let row: Vec<bsqlite.OwnedVal> = [n(l.id), t(l.name), t(l.path), t(l.kind), n(if l.enabled { 1 } else { 0 })]
+        let _ = db.exec_params("INSERT INTO libraries VALUES (?, ?, ?, ?, ?)", row.view_of())?
+    }
+    let _ = db.exec("COMMIT")?
+}
+
+pub fn read_libraries(mut db: bsqlite.Database) -> Vec<Library> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let rs = db.query("SELECT id, name, path, kind, enabled FROM libraries ORDER BY id")?
+    let libs = Vec.with_capacity<Library>(rs.len())
+    for i in 0..rs.len() {
+        libs.push(Library {
+            id: cell_u64(rs, i, 0), name: cell_text(rs, i, 1), path: cell_text(rs, i, 2),
+            kind: cell_text(rs, i, 3), enabled: cell_u64(rs, i, 4) == 1,
+        })
+    }
+    libs
 }
 
 /// Imports a `history.json` left by AeroFlow 0.1.0 once, then renames it.
@@ -149,42 +211,74 @@ fn legacy_jobs(data_dir: str) -> Vec<Job> needs { std.sys.Fs } {
 }
 
 /// Startup: everything saved, plus a one-time import of the old JSON history.
-pub fn load_all(data_dir: str) -> (Vec<Job>, Vec<Video>, str) needs { std.sys.Fs } {
+pub struct Loaded {
+    jobs: Vec<Job>,
+    videos: Vec<Video>,
+    libraries: Vec<Library>,
+    themes: Vec<Theme>,
+    error: str,
+}
+
+pub fn load_all(data_dir: str) -> Loaded needs { std.sys.Fs } {
     let got = try {
         let db = open_db(data_dir)?
         defer bsqlite.Database.close(move db)
         let jobs = read_jobs(mut db)?
         let videos = read_videos(mut db)?
+        let libraries = read_libraries(mut db)?
+        let themes = read_themes(mut db)?
         if jobs.is_empty() {
             let old = legacy_jobs(data_dir)
             if !old.is_empty() { write_jobs(mut db, old)? }
-            (read_jobs(mut db)?, videos)
+            Loaded { jobs: read_jobs(mut db)?, videos, libraries, themes, error: "" }
         } else {
-            (jobs, videos)
+            Loaded { jobs, videos, libraries, themes, error: "" }
         }
     }
     match got {
-        .Ok((jobs, videos)) => (jobs, videos, ""),
-        .Err(e) => (Vec.new<Job>(), Vec.new<Video>(), "Base ${db_path(data_dir)} illisible : $e"),
+        .Ok(l) => l,
+        .Err(e) => Loaded {
+            jobs: Vec.new<Job>(), videos: Vec.new<Video>(), libraries: Vec.new<Library>(), themes: Vec.new<Theme>(),
+            error: "Base ${db_path(data_dir)} illisible : $e",
+        },
     }
 }
 
-/// Writes whatever changed since the last save (called by the encoding thread
-/// and once at shutdown). On failure the flags stay set so the next call retries.
+/// The persistence thread: the only writer of the database while AeroFlow
+/// runs, so saves never wait for an encode or a scan to finish.
+pub fn persister(move st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Fs, std.tasks.Tasks } {
+    loop (tick: u64 = 0) {
+        if (try std.tasks.sleep(std.time.millis(500))) is .Err(_) { break }
+        persist(st)
+        continue(tick + 1)
+    }
+    std.sync.Shared.release_mutex(move st)
+}
+
+/// Writes whatever changed since the last save (called by the persistence
+/// thread and once at shutdown). On failure the flags stay set so the next call retries.
 pub fn persist(st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Fs } {
-    let (data_dir, jobs, videos) = std.sync.Shared.with_mutex(st, { mut s =>
+    let (data_dir, jobs, videos, libs, themes) = std.sync.Shared.with_mutex(st, { mut s =>
         let j: Option<Vec<Job>> = if s.jobs_dirty { .Some(s.jobs.clone()) } else { .None }
         let v: Option<Vec<Video>> = if s.videos_dirty && !s.scanning { .Some(s.videos.clone()) } else { .None }
+        let l: Option<Vec<Library>> = if s.libs_dirty { .Some(s.libraries.clone()) } else { .None }
+        let th: Option<Vec<Theme>> = if s.themes_dirty { .Some(s.themes.clone()) } else { .None }
+        if th.is_some() { s.themes_dirty = false }
         if j.is_some() { s.jobs_dirty = false }
         if v.is_some() { s.videos_dirty = false }
-        (s.data_dir.clone(), j, v)
+        if l.is_some() { s.libs_dirty = false }
+        (s.data_dir.clone(), j, v, l, th)
     })
-    if jobs.is_none() && videos.is_none() { return }
+    if jobs.is_none() && videos.is_none() && libs.is_none() && themes.is_none() { return }
+    let wrote_themes = themes.is_some()
     let wrote_jobs = jobs.is_some()
     let wrote_videos = videos.is_some()
+    let wrote_libs = libs.is_some()
     let saved = try {
         let db = open_db(data_dir)?
         defer bsqlite.Database.close(move db)
+        if libs is .Some(ls) { write_libraries(mut db, ls)? }
+        if themes is .Some(ts) { write_themes(mut db, ts)? }
         if jobs is .Some(js) { write_jobs(mut db, js)? }
         if videos is .Some(vs) { write_videos(mut db, vs)? }
     }
@@ -193,6 +287,8 @@ pub fn persist(st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Fs } 
             s.db_error = "Écriture de ${db_path(s.data_dir)} impossible : $e"
             if wrote_jobs { s.jobs_dirty = true }
             if wrote_videos { s.videos_dirty = true }
+            if wrote_libs { s.libs_dirty = true }
+            if wrote_themes { s.themes_dirty = true }
         } else {
             s.db_error = ""
         }
@@ -207,10 +303,10 @@ test "jobs and videos round-trip through bsqlite" {
             id: 7, path: "/media/Film été.mkv", name: "Film été.mkv", codec: "av1", encoder: "libsvtav1",
             quality: 30, preset: "balanced", replace: true, status: "running", progress: 42.5, speed: "1.2x",
             in_size: 5_000_000_000, out_size: 0, duration_s: 5400.5, message: "x", output: "",
-            elapsed_s: 60, cancel: false,
+            elapsed_s: 60, finished_at: 1_798_000_000, src_codec: "h264", cancel: false,
         }
         let video = Video {
-            path: "/media/a.mp4", rel: "a.mp4", name: "a.mp4", size: 123, mtime: -5, codec: "h264",
+            library: 3, path: "/media/a.mp4", rel: "a.mp4", name: "a.mp4", size: 123, mtime: -5, codec: "h264",
             width: 1920, height: 1080, duration_s: 12.5, bitrate: 8000, probed: true,
         }
         {
@@ -218,16 +314,32 @@ test "jobs and videos round-trip through bsqlite" {
             defer bsqlite.Database.close(move db)
             write_jobs(mut db, [job])?
             write_videos(mut db, [video])?
+            write_libraries(mut db, [Library { id: 3, name: "Films", path: "/data/media/movies", kind: "films", enabled: true }])?
+            write_themes(mut db, [
+                Theme { id: "aero", name: "Aero", builtin: true, css: "x" },
+                Theme { id: "perso-1", name: "Néon", builtin: false, css: ":root{--accent:#0ff}" },
+            ])?
         }
 
-        let (jobs, videos, err) = load_all(dir.path())
-        assert err == ""
+        let loaded = load_all(dir.path())
+        let jobs = loaded.jobs
+        let videos = loaded.videos
+        assert loaded.error == ""
+        assert loaded.libraries.len() == 1
+        assert loaded.themes.len() == 1
+        assert loaded.themes[0].name == "Néon"
+        assert loaded.themes[0].css == ":root{--accent:#0ff}"
+        assert loaded.libraries[0].path == "/data/media/movies"
+        assert loaded.libraries[0].enabled
+        assert videos[0].library == 3
         assert jobs.len() == 1
         assert jobs[0].id == 7
         assert jobs[0].name == "Film été.mkv"
         assert jobs[0].status == "queued"
         assert jobs[0].replace
         assert jobs[0].in_size == 5_000_000_000
+        assert jobs[0].finished_at == 1_798_000_000
+        assert jobs[0].src_codec == "h264"
         assert videos.len() == 1
         assert videos[0].mtime == -5
         assert videos[0].height == 1080
