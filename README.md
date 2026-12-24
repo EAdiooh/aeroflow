@@ -66,12 +66,15 @@ AeroFlow ships an Unraid template (`unraid/aeroflow.xml`) and a prebuilt image, 
 
 ## Usage
 
-1. Add your libraries (**+ Ajouter**). Each new library is scanned right away; files that are already known and unchanged are not probed again.
-   - **Analyser** on a library, or **Analyser ce dossier** in the folder browser, rescans only that folder (for example a show after a new episode).
-   - **Relancer l'analyse** rescans every enabled library.
-2. The **À optimiser** (to optimise) filter lists videos in H.264, MPEG-4, MPEG-2, VC-1 and so on. Sort by size and tick what you want to convert.
-3. Pick the codec, the encoder (**Automatique** takes the first one that works, GPU first), the quality and the speed, then **Convertir**.
-4. The queue shows progress, speed, time left and the final saving. You can cancel or retry a job.
+The interface has four views: **Bibliothèque** (library), **File** (queue), **Statistiques** and **Réglages** (settings). On a phone the navigation moves to the bottom of the screen. An activity line in the header shows the running job everywhere: name, progress, speed, time left, GPU or CPU. Click it to open the queue. The browser tab title shows the progress too, and a notification can announce finished conversions.
+
+1. **First run**: a short guide walks you through adding a library (in *Réglages*), waiting for the scan and picking a default profile suited to your GPU.
+2. **Library**: tick videos (or a whole season with **Grouper par série**), then use the bar at the bottom. It converts with the chosen **profile** in one click; **Ajuster…** opens a side panel to tweak the settings for this conversion only, or save them as a new profile. The **État** (state) column shows queued, running and copies to review. Shortcuts: `/` search, `↑ ↓` move, `Space` select, `Enter` convert, `Esc` unselect.
+   - **Analyser** on a library (Réglages), or **analyser ce dossier** in the folder browser or the statistics, rescans only that folder.
+3. **Queue**: the running job in full (progress, speed, time left, bytes written, encoder, live log), the waiting jobs in processing order (**▲ En premier** moves one ahead, **Tout annuler**), and the whole history with filters (done, copies to review, skipped, failed, cancelled), **Relancer les échecs** and **Vider terminées**.
+4. **Settings**: conversion **profiles** (codec, encoder, quality, speed, replace or copy, seeding / light / Dolby Vision handling, GPU decoding; one is the default), libraries, theme, language, notifications, and an *About* block.
+
+Three profiles come ready on a fresh install: *H.265 équilibré* (default), *Séries rapide* (fast, replaces the original) and *Films AV1 qualité*. Every job records the profile it used.
 
 While encoding, ffmpeg writes to a hidden file (`.name.aeroflow-<id>.mkv`) next to the source. Then:
 
@@ -171,6 +174,7 @@ Suggested quality values for a visually identical result: **H.265 ≈ 22-24**, *
 Everything is stored in `/config/aeroflow.db`, a real SQLite 3 file written by bsqlite. You can open it with `sqlite3` or DB Browser, preferably while AeroFlow is stopped.
 
 - **`libraries`**: the libraries (name, folder, kind, enabled).
+- **`profiles`**: the conversion profiles.
 - **`themes`**: custom themes (name, CSS).
 - **`jobs`**: the queue and conversion history, with finish time and source codec.
 - **`media`**: the result of the last scan, HDR type included. It is the ffprobe cache: after a restart the library shows up immediately, and only new or changed files (size or date) are probed again.
@@ -209,7 +213,8 @@ API:
 - libraries: `GET /api/libraries`, `POST /api/libraries` (`{name, path, kind}`), `PUT /api/libraries/{id}` (`{name, kind, enabled}`), `DELETE /api/libraries/{id}`
 - folder browser: `POST /api/browse` (`{path}`)
 - themes: `GET /theme.css` (this browser's theme), `GET /themes/{id}`, `GET /api/themes`, `GET /api/themes/{id}`, `POST /api/themes` (`{name, css}`), `PUT /api/themes/{id}`, `DELETE /api/themes/{id}`
-- conversions: `GET /api/jobs`, `POST /api/jobs` (`{paths, codec, encoder, quality, preset, replace, skip_light, allow_dv, hwdec}`), `POST /api/jobs/{id}/cancel`, `POST /api/jobs/{id}/retry`, `POST /api/jobs/clear`, `GET /api/jobs/{id}/log`
+- profiles: `GET /api/profiles`, `POST /api/profiles`, `PUT /api/profiles/{id}`, `DELETE /api/profiles/{id}`
+- conversions: `GET /api/jobs` (queue), `GET /api/history` (every job), `POST /api/jobs` (`{paths, profile, codec, encoder, quality, preset, replace, skip_light, skip_seeding, allow_dv, hwdec}`), `POST /api/jobs/{id}/top`, `POST /api/jobs/cancel_all`, `POST /api/jobs/retry_failed`, `POST /api/jobs/{id}/cancel`, `POST /api/jobs/{id}/retry`, `POST /api/jobs/clear`, `GET /api/jobs/{id}/log`
 - health: `GET /healthz`
 
 ## Development without Docker

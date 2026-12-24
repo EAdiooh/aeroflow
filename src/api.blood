@@ -207,6 +207,14 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
         b.add(.Get, "/api/library", 2)?
         b.add(.Get, "/api/library/status", 24)?
         b.add(.Get, "/api/copies", 25)?
+        b.add(.Get, "/api/profiles", 28)?
+        b.add(.Post, "/api/profiles", 29)?
+        b.add(.Put, "/api/profiles/{id}", 30)?
+        b.add(.Delete, "/api/profiles/{id}", 31)?
+        b.add(.Post, "/api/jobs/{id}/top", 32)?
+        b.add(.Get, "/api/history", 33)?
+        b.add(.Post, "/api/jobs/cancel_all", 34)?
+        b.add(.Post, "/api/jobs/retry_failed", 35)?
         b.add(.Post, "/api/copies/keep", 26)?
         b.add(.Post, "/api/copies/discard", 27)?
         b.add(.Post, "/api/scan", 3)?
@@ -378,7 +386,7 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
                             quality: q, preset: body.preset.clone(), replace: body.replace,
                             status: "queued", progress: 0.0, speed: "", in_size: video.size,
                             out_size: 0, duration_s: video.duration_s, message: "@job.queued",
-                            output: "", elapsed_s: 0, finished_at: 0, hwdec: body.hwdec, linked: video.linked.clone(), twin: video.twin.clone(), src_codec: video.codec.clone(), cancel: false,
+                            output: "", elapsed_s: 0, finished_at: 0, hwdec: body.hwdec, profile: body.profile.trim(), linked: video.linked.clone(), twin: video.twin.clone(), src_codec: video.codec.clone(), cancel: false,
                         })
                         count = count + 1
                     }
@@ -492,6 +500,94 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
                 })
                 if removed > 0 { http.Response.json(200, ack(true, "@ack.lib_removed", id)) }
                 else { http.Response.json(404, ack(false, "@err.lib_404", 0)) }
+            }
+            28 => {
+                let ps = std.sync.Shared.with_mutex(st, { s => s.profiles.clone() })
+                http.Response.json(200, ps)
+            }
+            29 | 30 => {
+                let body = try { req.json<Profile>()? } catch { http.Answered { answer } => return answer }
+                let problem = profile_problem(body)
+                if problem != "" { return http.Response.json(400, ack(false, problem, 0)) }
+                let creating = req.route_id == 29
+                let id = if creating { 0 } else { std.num.parse_u64(req.param(0) ?? "") ?? 0 }
+                let (status, a): (u16, Ack) = std.sync.Shared.with_mutex(st, { mut s =>
+                    let p = Profile { name: body.name.trim(), quality: std.num.clamp(body.quality, 1, 63), ..body.clone() }
+                    let pid = if creating {
+                        let n = s.next_profile_id
+                        s.next_profile_id = n + 1
+                        s.profiles.push(Profile { id: n, ..p.clone() })
+                        n
+                    } else {
+                        let hit = s.profiles.find({ x => x.id == id })
+                        if hit.is_none() { return (404u16, ack(false, "@err.profile_404", 0)) }
+                        for x in mut s.profiles { if x.id == id { x = Profile { id, ..p.clone() } } }
+                        id
+                    }
+                    // Exactly one default profile.
+                    if p.is_default { for x in mut s.profiles { x.is_default = x.id == pid } }
+                    if s.profiles.find({ x => x.is_default }).is_none() {
+                        let first = s.profiles[0].id
+                        for x in mut s.profiles { x.is_default = x.id == first }
+                    }
+                    s.profiles_dirty = true
+                    (if creating { 201u16 } else { 200u16 }, ack(true, "@ack.profile_saved|${p.name}", pid))
+                })
+                http.Response.json(status, a)
+            }
+            31 => {
+                let id = std.num.parse_u64(req.param(0) ?? "") ?? 0
+                let (status, a): (u16, Ack) = std.sync.Shared.with_mutex(st, { mut s =>
+                    if s.profiles.len() <= 1 { return (409u16, ack(false, "@err.profile_last", 0)) }
+                    let hit = s.profiles.find({ x => x.id == id })
+                    let .Some(p) = hit else { return (404u16, ack(false, "@err.profile_404", 0)) }
+                    s.profiles.retain({ x => x.id != id })
+                    if p.is_default {
+                        let first = s.profiles[0].id
+                        for x in mut s.profiles { x.is_default = x.id == first }
+                    }
+                    s.profiles_dirty = true
+                    (200u16, ack(true, "@ack.profile_deleted|${p.name}", id))
+                })
+                http.Response.json(status, a)
+            }
+            32 => {
+                // Move a waiting job ahead of every other waiting job.
+                let id = std.num.parse_u64(req.param(0) ?? "") ?? 0
+                let ok = std.sync.Shared.with_mutex(st, { mut s =>
+                    let hit = s.jobs.find({ j => j.id == id && j.status == "queued" })
+                    let .Some(job) = hit else { return false }
+                    let rest = s.jobs.clone()
+                    rest.retain({ j => j.id != id })
+                    let next = Vec.with_capacity<Job>(rest.len() + 1)
+                    next.push(job)
+                    next.append_move(move rest)
+                    s.jobs = next
+                    s.jobs_dirty = true
+                    true
+                })
+                if ok { http.Response.json(200, ack(true, "@ack.moved_top", id)) } else { http.Response.json(404, ack(false, "@err.job_404", 0)) }
+            }
+            33 => {
+                let all = std.sync.Shared.with_mutex(st, { s => s.jobs.clone() })
+                http.Response.json(200, all)
+            }
+            34 | 35 => {
+                let cancel = req.route_id == 34
+                let n = std.sync.Shared.with_mutex(st, { mut s =>
+                    let count: u64 = 0
+                    for j in mut s.jobs {
+                        if cancel {
+                            if j.status == "queued" { j.status = "cancelled"; j.message = "@job.cancelled"; count = count + 1 }
+                            else if j.status == "running" { j.cancel = true; j.message = "@job.cancelling"; count = count + 1 }
+                        } else if j.status == "failed" && !j.archived {
+                            j.status = "queued"; j.progress = 0.0; j.cancel = false; j.message = "@job.queued"; count = count + 1
+                        }
+                    }
+                    s.jobs_dirty = true
+                    count
+                })
+                http.Response.json(200, ack(true, if cancel { "@ack.cancelled_all|$n" } else { "@ack.retried|$n" }, n))
             }
             25 => {
                 let list = std.sync.Shared.with_mutex(st, { s => find_copies(s.videos, s.jobs) })

@@ -59,6 +59,10 @@ pub fn main() -> u8 {
         }
         let next_lib_id = libraries.fold(1u64, { (acc: u64, l: Library) -> u64 => std.num.max(acc, l.id + 1) })
         let lib_count = libraries.len()
+        // A fresh install starts with a few ready-made profiles.
+        let fresh_profiles = loaded.profiles.is_empty()
+        let profiles = if fresh_profiles { default_profiles() } else { loaded.profiles.clone() }
+        let next_profile_id = profiles.fold(1u64, { (acc: u64, p: Profile) -> u64 => std.num.max(acc, p.id + 1) })
         let themes: Vec<Theme> = [
             Theme { id: "aero", name: "Frutiger Aero", builtin: true, css: read_page(web, "themes/aero.css") },
             Theme { id: "blood", name: "Blood", builtin: true, css: read_page(web, "themes/blood.css") },
@@ -69,7 +73,7 @@ pub fn main() -> u8 {
         themes.append_move(move loaded.themes)
 
         let st = std.sync.Shared.new_mutex(State {
-            jobs, next_id, jobs_dirty: false, videos_dirty: false, libs_dirty: seeded, lib_rev: 1, db_frozen, themes_dirty: false, themes, default_theme, next_theme_n, db_error,
+            jobs, next_id, jobs_dirty: false, videos_dirty: false, libs_dirty: seeded, lib_rev: 1, db_frozen, themes_dirty: false, themes, profiles, next_profile_id, profiles_dirty: fresh_profiles && !db_frozen, default_theme, next_theme_n, db_error,
             libraries, next_lib_id, videos, scanning: false, scan_requested: true, scan_scope: "",
             scan_done: 0, scan_total: 0, scan_message: "",
             encoders: Vec.new<Encoder>(), encoders_ready: false,

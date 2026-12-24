@@ -65,6 +65,8 @@ pub struct Job {
     hwdec: bool = true,
     /// Cleared from the queue view but kept: statistics are built from it.
     archived: bool = false,
+    /// The conversion profile used ("" = settings adjusted by hand).
+    profile: str = "",
     /// The source's link state when it was queued (see Video.linked / twin):
     /// replacing a linked file frees no space while the other copy exists.
     linked: str = "",
@@ -145,6 +147,9 @@ pub struct State {
     /// only downloads the full list when it is new.
     lib_rev: u64,
     themes_dirty: bool,
+    profiles: Vec<Profile>,
+    next_profile_id: u64,
+    profiles_dirty: bool,
     /// Built-in themes first, then the custom ones.
     themes: Vec<Theme>,
     default_theme: str,
@@ -240,6 +245,8 @@ pub struct InfoView {
 @derive(std.Json)
 pub struct NewJobs {
     paths: Vec<str>,
+    /// Name of the profile the settings came from ("" = adjusted by hand).
+    profile: str = "",
     codec: str,
     encoder: str,
     quality: u64,
@@ -379,6 +386,53 @@ test "codec shares rebuild the library before conversion" {
     assert before[0].codec == "h264"
     assert before[0].bytes == 190
     assert before[0].files == 2
+}
+
+/// A named set of conversion settings. One of them is the default the
+/// selection bar uses.
+@derive(std.Json, Show)
+pub struct Profile {
+    id: u64 = 0,
+    name: str,
+    codec: str,
+    encoder: str = "auto",
+    quality: u64,
+    preset: str = "balanced",
+    replace: bool = false,
+    skip_light: bool = true,
+    skip_seeding: bool = true,
+    allow_dv: bool = false,
+    hwdec: bool = true,
+    is_default: bool = false,
+}
+
+/// The profiles a fresh install starts with.
+pub fn default_profiles() -> Vec<Profile> {
+    [
+        Profile { id: 1, name: "H.265 équilibré", codec: "hevc", quality: 23, is_default: true },
+        Profile { id: 2, name: "Séries rapide", codec: "hevc", quality: 24, preset: "fast", replace: true },
+        Profile { id: 3, name: "Films AV1 qualité", codec: "av1", quality: 28, preset: "quality" },
+    ]
+}
+
+/// Checks a profile sent by the page; answers an error key, "" when fine.
+pub fn profile_problem(p: Profile) -> str {
+    let name = p.name.trim()
+    if name == "" { return "@err.profile_name" }
+    if name.len() > 60 { return "@err.theme_long" }
+    if !(p.codec == "hevc" || p.codec == "av1" || p.codec == "av2") { return "@err.codec|${p.codec}" }
+    if !(p.preset == "fast" || p.preset == "balanced" || p.preset == "quality") { return "@err.preset|${p.preset}" }
+    if p.quality < 1 || p.quality > 63 { return "@err.quality" }
+    ""
+}
+
+test "profiles" {
+    let d = default_profiles()
+    assert d.len() == 3
+    assert d.find({ p => p.is_default }).is_some()
+    assert profile_problem(d[0]) == ""
+    assert profile_problem(Profile { name: " ", ..d[0].clone() }) == "@err.profile_name"
+    assert profile_problem(Profile { codec: "vp9", ..d[0].clone() }) == "@err.codec|vp9"
 }
 
 /// A converted copy written next to its original (copy mode), waiting for
