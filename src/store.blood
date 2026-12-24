@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS media (
     path TEXT PRIMARY KEY, library INTEGER NOT NULL,
     rel TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, mtime INTEGER NOT NULL,
     codec TEXT NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL,
-    duration_s REAL NOT NULL, bitrate INTEGER NOT NULL
+    duration_s REAL NOT NULL, bitrate INTEGER NOT NULL,
+    hdr TEXT NOT NULL DEFAULT ''
 );
 "#
 
@@ -74,6 +75,12 @@ pub fn open_db(data_dir: str) -> bsqlite.Database needs { std.sys.Fs } fails { b
     if probe.is_err() {
         let _ = db.exec("ALTER TABLE jobs ADD COLUMN finished_at INTEGER NOT NULL DEFAULT 0")?
     }
+    let probe3 = try db.query("SELECT hdr FROM media LIMIT 1")
+    if probe3.is_err() {
+        let _ = db.exec("ALTER TABLE media ADD COLUMN hdr TEXT NOT NULL DEFAULT ''")?
+        // Older caches never looked for HDR: probe every file again once.
+        let _ = db.exec("DELETE FROM media")?
+    }
     let probe2 = try db.query("SELECT src_codec FROM jobs LIMIT 1")
     if probe2.is_err() {
         let _ = db.exec("ALTER TABLE jobs ADD COLUMN src_codec TEXT NOT NULL DEFAULT ''")?
@@ -103,9 +110,9 @@ pub fn write_videos(mut db: bsqlite.Database, videos: Vec<Video>) needs { std.sy
         if !v.probed { continue }
         let row: Vec<bsqlite.OwnedVal> = [
             t(v.path), n(v.library), t(v.rel), t(v.name), n(v.size), .Int(v.mtime), t(v.codec),
-            n(v.width), n(v.height), r(v.duration_s), n(v.bitrate),
+            n(v.width), n(v.height), r(v.duration_s), n(v.bitrate), t(v.hdr),
         ]
-        let _ = db.exec_params("INSERT OR REPLACE INTO media VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.view_of())?
+        let _ = db.exec_params("INSERT OR REPLACE INTO media (path, library, rel, name, size, mtime, codec, width, height, duration_s, bitrate, hdr) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row.view_of())?
     }
     let _ = db.exec("COMMIT")?
 }
@@ -125,7 +132,7 @@ pub fn read_jobs(mut db: bsqlite.Database) -> Vec<Job> needs { std.sys.Fs } fail
             progress: if interrupted { 0.0 } else { cell_f64(rs, i, 9) },
             speed: cell_text(rs, i, 10), in_size: cell_u64(rs, i, 11), out_size: cell_u64(rs, i, 12),
             duration_s: cell_f64(rs, i, 13),
-            message: if interrupted { "Reprise après redémarrage" } else { cell_text(rs, i, 14) },
+            message: if interrupted { "@job.resumed" } else { cell_text(rs, i, 14) },
             output: cell_text(rs, i, 15), elapsed_s: cell_u64(rs, i, 16), finished_at: cell_i64(rs, i, 17), src_codec: cell_text(rs, i, 18), cancel: false,
         })
     }
@@ -134,14 +141,14 @@ pub fn read_jobs(mut db: bsqlite.Database) -> Vec<Job> needs { std.sys.Fs } fail
 
 /// The last scan's results, used as the ffprobe cache on the next scan.
 pub fn read_videos(mut db: bsqlite.Database) -> Vec<Video> needs { std.sys.Fs } fails { bsqlite.Error } {
-    let rs = db.query("SELECT path, rel, name, size, mtime, codec, width, height, duration_s, bitrate, library FROM media ORDER BY rel")?
+    let rs = db.query("SELECT path, rel, name, size, mtime, codec, width, height, duration_s, bitrate, library, hdr FROM media ORDER BY rel")?
     let videos = Vec.with_capacity<Video>(rs.len())
     for i in 0..rs.len() {
         videos.push(Video {
             path: cell_text(rs, i, 0), rel: cell_text(rs, i, 1), name: cell_text(rs, i, 2),
             size: cell_u64(rs, i, 3), mtime: cell_i64(rs, i, 4), codec: cell_text(rs, i, 5),
             width: cell_u64(rs, i, 6), height: cell_u64(rs, i, 7), duration_s: cell_f64(rs, i, 8),
-            bitrate: cell_u64(rs, i, 9), library: cell_u64(rs, i, 10), probed: true,
+            bitrate: cell_u64(rs, i, 9), library: cell_u64(rs, i, 10), probed: true, hdr: cell_text(rs, i, 11),
         })
     }
     videos
@@ -239,7 +246,7 @@ pub fn load_all(data_dir: str) -> Loaded needs { std.sys.Fs } {
         .Ok(l) => l,
         .Err(e) => Loaded {
             jobs: Vec.new<Job>(), videos: Vec.new<Video>(), libraries: Vec.new<Library>(), themes: Vec.new<Theme>(),
-            error: "Base ${db_path(data_dir)} illisible : $e",
+            error: "@db.read|${db_path(data_dir)}|$e",
         },
     }
 }
@@ -284,7 +291,7 @@ pub fn persist(st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Fs } 
     }
     std.sync.Shared.with_mutex(st, { mut s =>
         if saved is .Err(e) {
-            s.db_error = "Écriture de ${db_path(s.data_dir)} impossible : $e"
+            s.db_error = "@db.write|${db_path(s.data_dir)}|$e"
             if wrote_jobs { s.jobs_dirty = true }
             if wrote_videos { s.videos_dirty = true }
             if wrote_libs { s.libs_dirty = true }

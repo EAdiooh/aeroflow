@@ -204,8 +204,6 @@ pub fn split_last_line(s: str) -> (str, str) {
     (a.to_owned(), b.to_owned())
 }
 
-@derive(Copy, Eq)
-pub enum RunEnd { Finished, Cancelled, Broken }
 
 fn set_job_failed(st: std.sync.Shared<std.sync.Mutex<State>>, id: u64, status: str, msg: str) {
     std.sync.Shared.with_mutex(st, { mut s =>
@@ -226,66 +224,213 @@ fn is_cancelled(st: std.sync.Shared<std.sync.Mutex<State>>, id: u64) -> bool {
     })
 }
 
-/// Encodes one job end to end: ffmpeg into a hidden temporary file next to the
-/// source, then keeps the result only when it is smaller.
-pub fn run_job(st: std.sync.Shared<std.sync.Mutex<State>>, job: Job)
+/// HDR details of a source, read from its first frame.
+pub struct HdrMeta {
+    /// "" (SDR), "hdr10", "hlg" or "dv".
+    kind: str,
+    transfer: str,
+    /// x265 / SVT-AV1 style values, "" when the source has none.
+    master_x265: str,
+    master_svt: str,
+    cll: str,
+}
+
+fn ratio(s: str) -> f64 {
+    let slash = s.find("/") ?? s.len()
+    if slash >= s.len() { return to_f64(s) }
+    let a: view str = s[0..slash]
+    let b: view str = s[slash + 1..s.len()]
+    let den = to_f64(b.to_owned())
+    if den == 0.0 { 0.0 } else { to_f64(a.to_owned()) / den }
+}
+
+fn fix(v: f64, digits: u64) -> str {
+    // fixed-point text without relying on float formatting
+    let scale: f64 = if digits == 4 { 10000.0 } else { 1.0 }
+    let n = (v * scale + 0.5).to_u64()
+    if digits == 0 { return "$n" }
+    let int = n / 10000
+    let frac = n % 10000
+    let pad = if frac < 10 { "000" } else if frac < 100 { "00" } else if frac < 1000 { "0" } else { "" }
+    "$int.$pad$frac"
+}
+
+fn side_num(text: str, key: str) -> f64 { ratio(progress_value(text, key)) }
+
+/// Parses ffprobe's first-frame side data into HDR metadata.
+pub fn parse_hdr(stream_out: str, frame_out: str) -> HdrMeta {
+    let (_, p) = parse_probe(stream_out)
+    let transfer = progress_value(stream_out, "color_transfer=")
+    let rx = side_num(frame_out, "red_x=")
+    let master_x265 = ""
+    let master_svt = ""
+    if rx > 0.0 {
+        let gx = side_num(frame_out, "green_x=")
+        let gy = side_num(frame_out, "green_y=")
+        let bx = side_num(frame_out, "blue_x=")
+        let by = side_num(frame_out, "blue_y=")
+        let ry = side_num(frame_out, "red_y=")
+        let wx = side_num(frame_out, "white_point_x=")
+        let wy = side_num(frame_out, "white_point_y=")
+        let maxl = side_num(frame_out, "max_luminance=")
+        let minl = side_num(frame_out, "min_luminance=")
+        master_x265 = "G(${fix(gx * 50000.0, 0)},${fix(gy * 50000.0, 0)})B(${fix(bx * 50000.0, 0)},${fix(by * 50000.0, 0)})R(${fix(rx * 50000.0, 0)},${fix(ry * 50000.0, 0)})WP(${fix(wx * 50000.0, 0)},${fix(wy * 50000.0, 0)})L(${fix(maxl * 10000.0, 0)},${fix(minl * 10000.0, 0)})"
+        master_svt = "G(${fix(gx, 4)},${fix(gy, 4)})B(${fix(bx, 4)},${fix(by, 4)})R(${fix(rx, 4)},${fix(ry, 4)})WP(${fix(wx, 4)},${fix(wy, 4)})L(${fix(maxl, 4)},${fix(minl, 4)})"
+    }
+    let mc = progress_value(frame_out, "max_content=")
+    let ma = progress_value(frame_out, "max_average=")
+    let cll = if mc != "" && ma != "" { "$mc,$ma" } else { "" }
+    HdrMeta { kind: p.hdr, transfer, master_x265, master_svt, cll }
+}
+
+pub fn probe_hdr(path: str) -> HdrMeta needs { std.sys.Process } {
+    let stream_out = output_of("ffprobe", ["-v", "error", "-select_streams", "V:0",
+        "-show_entries", "stream=codec_name,color_transfer:stream_side_data=side_data_type", "-of", "default=nw=1", path.clone()])
+    let frame_out = output_of("ffprobe", ["-v", "error", "-select_streams", "V:0", "-read_intervals", "%+#1",
+        "-show_entries", "frame=:frame_side_data=side_data_type,red_x,red_y,green_x,green_y,blue_x,blue_y,white_point_x,white_point_y,min_luminance,max_luminance,max_content,max_average",
+        "-of", "default=nw=1", path.clone()])
+    parse_hdr(stream_out, frame_out)
+}
+
+/// Extra output arguments that keep HDR10 / HLG intact for encoder `e`
+/// (10-bit output, BT.2020 colour tags, mastering metadata where the encoder
+/// can carry it). Empty for SDR sources.
+pub fn hdr_args(e: Encoder, h: HdrMeta) -> Vec<str> {
+    if h.kind == "" { return Vec.new<str>() }
+    let trc = if h.transfer == "arib-std-b67" { "arib-std-b67" } else { "smpte2084" }
+    let a: Vec<str> = ["-color_primaries", "bt2020", "-color_trc", trc, "-colorspace", "bt2020nc"]
+    let n = e.name.clone()
+    if n == "hevc_nvenc" || n == "hevc_qsv" {
+        a.append_move(["-profile:v", "main10", "-pix_fmt", "p010le"])
+    } else if n == "av1_nvenc" || n == "av1_qsv" {
+        a.append_move(["-pix_fmt", "p010le"])
+    } else if n == "hevc_vaapi" {
+        a.append_move(["-profile:v", "main10"])
+    }
+    a
+}
+
+/// Encoder-specific parameter strings for HDR (x265 / SVT-AV1), appended to
+/// what `video_args` already sets.
+pub fn hdr_params(e: Encoder, h: HdrMeta) -> str {
+    if h.kind == "" { return "" }
+    let pq = h.transfer != "arib-std-b67"
+    if e.name == "libx265" {
+        let p = ":colorprim=bt2020:colormatrix=bt2020nc:repeat-headers=1"
+        p.push(if pq { ":transfer=smpte2084:hdr10=1:hdr10-opt=1" } else { ":transfer=arib-std-b67" })
+        if pq && h.master_x265 != "" { p.push(":master-display=${h.master_x265}") }
+        if pq && h.cll != "" { p.push(":max-cll=${h.cll}") }
+        return p
+    }
+    if e.name == "libsvtav1" {
+        let p = ":enable-hdr=1"
+        if pq && h.master_svt != "" { p.push(":mastering-display=${h.master_svt}") }
+        if pq && h.cll != "" { p.push(":content-light=${h.cll}") }
+        return p
+    }
+    ""
+}
+
+/// Hardware decoding arguments (before `-i`) for a job on encoder `e`.
+/// CPU encoders still decode on the GPU when one is there.
+pub fn hwdec_args(e: Encoder, nvidia: bool, dri: bool) -> Vec<str> {
+    if e.kind == "nvidia" || (e.kind == "cpu" && nvidia) { return ["-hwaccel", "cuda"] }
+    if e.kind == "vaapi" || e.kind == "intel" || (e.kind == "cpu" && dri) {
+        return ["-hwaccel", "vaapi", "-hwaccel_device", "/dev/dri/renderD128"]
+    }
+    Vec.new<str>()
+}
+
+/// Free bytes on the filesystem holding `dir` (`df -Pk`), 0 when unknown.
+pub fn free_bytes(dir: str) -> u64 needs { std.sys.Process } {
+    let out = output_of("df", ["-Pk", dir.clone()])
+    parse_df(out)
+}
+
+pub fn parse_df(out: str) -> u64 {
+    let lines = out.lines()
+    if lines.len() < 2 { return 0 }
+    let cols = Vec.new<str>()
+    for part in lines[1].split(" ") { if part != "" { cols.push(part.clone()) } }
+    if cols.len() < 4 { return 0 }
+    to_u64(cols[3]) * 1024
+}
+
+fn quote_arg(a: str) -> str {
+    if a.contains(" ") || a.contains("'") || a.contains("(") || a.contains(")") || a.contains("|") || a.contains(";") {
+        let esc = a.replace("'", "'\\''")
+        "'$esc'"
+    } else { a.clone() }
+}
+
+fn write_log(path: str, text: str) needs { std.sys.Fs } {
+    let _ = try std.sys.write_text(path, text)
+}
+
+pub fn log_path(data_dir: str, id: u64) -> str { std.path.join(std.path.join(data_dir, "logs"), "job-$id.log") }
+
+fn set_running_message(st: std.sync.Shared<std.sync.Mutex<State>>, id: u64, msg: str) {
+    std.sync.Shared.with_mutex(st, { mut s => for j in mut s.jobs { if j.id == id { j.message = msg.clone() } } })
+}
+
+@derive(Copy, Eq)
+pub enum Attempt { Done, Cancelled, Failed, TooBig, HwFailed }
+
+/// One ffmpeg run. Appends to `log`; answers how it ended and the tail of
+/// ffmpeg's output for error messages.
+fn encode_once(st: std.sync.Shared<std.sync.Mutex<State>>, job: Job, e: Encoder, h: HdrMeta, hw: Vec<str>,
+               tmp: str, duration: f64, in_size: u64, started: u64, logfile: str, mut log: str) -> Attempt
     needs { std.sys.Process, std.sys.Fs, std.sys.Clock } {
     let id = job.id
-    let started = std.sys.Clock.now()
-    let encoders = std.sync.Shared.with_mutex(st, { s => s.encoders.clone() })
-    let .Some(e) = choose(encoders, job.codec, job.encoder) else {
-        set_job_failed(st, id, "failed", "Aucun encodeur ${job.codec} disponible dans ce conteneur")
-        return
-    }
-    let in_size = (try { std.sys.Fs.stat(job.path)?.len } catch { std.sys.IoError { .. } => 0 })
-    if in_size == 0 {
-        set_job_failed(st, id, "failed", "Fichier introuvable ou vide")
-        return
-    }
-    let duration = if job.duration_s > 0.0 { job.duration_s } else { probe(job.path).1.duration_s }
-    let dir = std.path.parent(job.path) ?? "."
-    let base = stem(job.name)
-    let tmp = std.path.join(dir, ".$base.aeroflow-$id.mkv")
-    std.sync.Shared.with_mutex(st, { mut s =>
-        s.jobs_dirty = true
-        for j in mut s.jobs {
-            if j.id == id {
-                j.status = "running"
-                j.encoder = e.name.clone()
-                j.in_size = in_size
-                j.duration_s = duration
-                j.progress = 0.0
-                j.message = e.label.clone()
-            }
+    let args: Vec<str> = ["-hide_banner", "-nostdin", "-y", "-loglevel", "info"]
+    args.append_move(hw.clone())
+    args.append_move(input_args(e))
+    args.append_move(["-i", job.path.clone()])
+    args.append_move(["-map", "0:V:0", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?", "-c", "copy"])
+    let va = video_args(e, job.quality, job.preset)
+    let extra = hdr_params(e, h)
+    if extra != "" {
+        for a in mut va {
+            if a == "log-level=error" || a == "tune=0" { a.push(extra) }
         }
-    })
+    }
+    args.append_move(move va)
+    args.append_move(hdr_args(e, h))
+    args.append_move(["-max_muxing_queue_size", "9999", "-progress", "pipe:1", "-nostats",
+                      "-stats_period", "1", "-f", "matroska", tmp.clone()])
+    log.push("\n$ ffmpeg")
+    for a in args { log.push(" ${quote_arg(a)}") }
+    log.push("\n\n")
+    write_log(logfile, log)
 
     let cmd = std.sys.command("ffmpeg")
-    push_all(mut cmd, ["-hide_banner", "-nostdin", "-y", "-loglevel", "error"])
-    push_all(mut cmd, input_args(e))
-    push_all(mut cmd, ["-i", job.path.clone()])
-    push_all(mut cmd, ["-map", "0:V:0", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?", "-c", "copy"])
-    push_all(mut cmd, video_args(e, job.quality, job.preset))
-    push_all(mut cmd, ["-max_muxing_queue_size", "9999", "-progress", "pipe:1", "-nostats",
-                       "-stats_period", "1", "-f", "matroska", tmp.clone()])
+    push_all(mut cmd, args)
     let opts = std.sys.SpawnOptions {
         stdin: .Null, stdout: .Capture, stderr: .Capture, own_group: true, reset_sigpipe: false,
     }
     let child = try { std.sys.spawn_io(cmd, opts)? } catch {
         std.sys.IoError { kind, .. } => {
-            set_job_failed(st, id, "failed", "Impossible de lancer ffmpeg ($kind)")
-            return
+            log.push("impossible de lancer ffmpeg : $kind\n")
+            write_log(logfile, log)
+            set_job_failed(st, id, "failed", "@job.spawn_failed|$kind")
+            return Attempt.Failed
         }
     }
-
     let buf = std.bytes.Bytes.new()
+    let ebuf = std.bytes.Bytes.new()
     let pending = ""
     let ended = loop (n: u64 = 0) {
-        if is_cancelled(st, id) { break RunEnd.Cancelled }
+        if is_cancelled(st, id) { break Attempt.Cancelled }
         buf.clear()
         let got = try child.read_stdout_within(mut buf, 1_000_000_000)
-        match got {
-            .Ok(0) => break RunEnd.Finished,
+        ebuf.clear()
+        let egot = try child.read_stderr_within(mut ebuf, 0)
+        if egot is .Ok(k) {
+            if k > 0 && log.len() < 4_000_000 { log.push(std.text.from_utf8_lossy(ebuf.view_of())) }
+        }
+        if n % 5 == 4 { write_log(logfile, log) }
+        let stop: Option<Attempt> = match got {
+            .Ok(0) => .Some(Attempt.Done),
             .Ok(_) => {
                 pending.push(std.text.from_utf8_lossy(buf.view_of()))
                 let (block, rest) = split_last_line(pending)
@@ -293,6 +438,7 @@ pub fn run_job(st: std.sync.Shared<std.sync.Mutex<State>>, job: Job)
                     pending = rest
                     let us = to_f64(progress_value(block, "out_time_us="))
                     let speed = progress_value(block, "speed=")
+                    let written = to_u64(progress_value(block, "total_size="))
                     let pct = if duration > 0.0 { std.num.clamp(us / 10_000.0 / duration, 0.0, 99.9) } else { 0.0 }
                     let el = (std.sys.Clock.now() - started) / 1_000_000_000
                     std.sync.Shared.with_mutex(st, { mut s =>
@@ -301,37 +447,115 @@ pub fn run_job(st: std.sync.Shared<std.sync.Mutex<State>>, job: Job)
                                 if pct > 0.0 { j.progress = pct }
                                 if speed != "" { j.speed = speed.clone() }
                                 j.elapsed_s = el
+                                if written > 0 { j.out_size = written }
                             }
                         }
                     })
-                }
+                    // Already bigger than the source: no point going on.
+                    if written > in_size { .Some(Attempt.TooBig) } else { .None }
+                } else { .None }
             }
-            .Err(err) => if !(err.kind is .TimedOut) { break RunEnd.Broken },
+            .Err(err) => if err.kind is .TimedOut { .None } else { .Some(Attempt.Done) },
         }
+        if stop is .Some(a) { break a }
         continue(n + 1)
     }
-
-    let elapsed = (std.sys.Clock.now() - started) / 1_000_000_000
-    if ended == RunEnd.Cancelled {
+    if ended == Attempt.Cancelled || ended == Attempt.TooBig {
         std.sys.IoChild.abort(move child)
-        let _ = try std.sys.Fs.remove(tmp)
-        set_job_failed(st, id, "cancelled", "Annulé")
-        return
+        log.push(if ended == Attempt.TooBig { "\n[aeroflow] arrêt : le fichier converti dépasse déjà l'original\n" } else { "\n[aeroflow] annulé\n" })
+        write_log(logfile, log)
+        return ended
     }
     let out = try { std.sys.IoChild.close(move child)? } catch {
         std.sys.IoError { kind, .. } => std.sys.Output { status: .Unknown, stdout: "", stderr: "ffmpeg: $kind" },
     }
-    let ok = out.status == std.sys.Exit.Code { code: 0 } && ended == RunEnd.Finished
-    if !ok {
-        let _ = try std.sys.Fs.remove(tmp)
-        let err = out.stderr.trim()
-        let short_v: view str = if err.len() > 600 { err[err.len() - 600..err.len()] } else { err[0..err.len()] }
-        set_job_failed(st, id, "failed", "ffmpeg a échoué : ${short_v.clone()}")
+    log.push(out.stderr)
+    log.push("\n[aeroflow] fin de ffmpeg : ${out.status}\n")
+    write_log(logfile, log)
+    let clean = out.status == std.sys.Exit.Code { code: 0 }
+    if clean { Attempt.Done }
+    else if hw.len() > 0 { Attempt.HwFailed }
+    else { Attempt.Failed }
+}
+
+fn log_tail(log: str) -> str {
+    let t = log.trim()
+    let cut = if t.len() > 700 { t.floor_char_boundary(t.len() - 700) } else { 0 }
+    let v: view str = t[cut..t.len()]
+    v.to_owned()
+}
+
+/// Encodes one job end to end: ffmpeg into a hidden temporary file next to the
+/// source, then keeps the result only when it is smaller.
+pub fn run_job(st: std.sync.Shared<std.sync.Mutex<State>>, job: Job)
+    needs { std.sys.Process, std.sys.Fs, std.sys.Clock } {
+    let id = job.id
+    let started = std.sys.Clock.now()
+    let (encoders, nvidia, dri, data_dir) = std.sync.Shared.with_mutex(st, { s => (s.encoders.clone(), s.gpu_nvidia, s.gpu_dri, s.data_dir.clone()) })
+    let .Some(e) = choose(encoders, job.codec, job.encoder) else {
+        set_job_failed(st, id, "failed", "@job.no_encoder|${job.codec}")
         return
     }
-    let out_size = (try { std.sys.Fs.stat(tmp)?.len } catch { std.sys.IoError { .. } => 0 })
+    let in_size = (try { std.sys.Fs.stat(job.path)?.len } catch { std.sys.IoError { .. } => 0 })
+    if in_size == 0 {
+        set_job_failed(st, id, "failed", "@job.missing")
+        return
+    }
+    let dir = std.path.parent(job.path) ?? "."
+    // The temporary file can grow up to the source size before we give up on it.
+    let need = in_size + in_size / 50 + 256 * 1024 * 1024
+    let free = free_bytes(dir)
+    if free > 0 && free < need {
+        set_job_failed(st, id, "failed", "@job.no_space|$free|$need")
+        return
+    }
+    let duration = if job.duration_s > 0.0 { job.duration_s } else { probe(job.path).1.duration_s }
+    let h = probe_hdr(job.path)
+    let base = stem(job.name)
+    let tmp = std.path.join(dir, ".$base.aeroflow-$id.mkv")
+    let _ = try std.sys.Fs.make_dir_all(std.path.join(data_dir, "logs"))
+    let logfile = log_path(data_dir, id)
+    let log = "[aeroflow] tâche #$id : ${job.path}\n[aeroflow] encodeur : ${e.name} (${e.kind}), qualité ${job.quality}, vitesse ${job.preset}\n"
+    log.push("[aeroflow] source : ${in_size} octets, HDR : ${if h.kind == "" { "non" } else { h.kind }}\n")
+    if h.master_x265 != "" { log.push("[aeroflow] mastering display : ${h.master_x265}, MaxCLL/FALL : ${h.cll}\n") }
+    std.sync.Shared.with_mutex(st, { mut s =>
+        s.jobs_dirty = true
+        for j in mut s.jobs {
+            if j.id == id {
+                j.status = "running"
+                j.encoder = e.name.clone()
+                j.in_size = in_size
+                j.out_size = 0
+                j.duration_s = duration
+                j.progress = 0.0
+                j.message = "@job.running"
+            }
+        }
+    })
+
+    let hw = if job.hwdec { hwdec_args(e, nvidia, dri) } else { Vec.new<str>() }
+    let first = encode_once(st, job, e, h, hw, tmp, duration, in_size, started, logfile, mut log)
+    let result = if first == Attempt.HwFailed {
+        log.push("\n[aeroflow] échec avec le décodage GPU : nouvel essai en décodage logiciel\n")
+        set_running_message(st, id, "@job.retry_sw")
+        let _ = try std.sys.Fs.remove(tmp)
+        encode_once(st, job, e, h, Vec.new<str>(), tmp, duration, in_size, started, logfile, mut log)
+    } else { first }
+
+    let elapsed = (std.sys.Clock.now() - started) / 1_000_000_000
+    if result == Attempt.Cancelled {
+        let _ = try std.sys.Fs.remove(tmp)
+        set_job_failed(st, id, "cancelled", "@job.cancelled")
+        return
+    }
+    if result == Attempt.Failed || result == Attempt.HwFailed {
+        let _ = try std.sys.Fs.remove(tmp)
+        set_job_failed(st, id, "failed", "@job.ffmpeg_failed|${log_tail(log)}")
+        return
+    }
+    let out_size = if result == Attempt.TooBig { 0 } else { (try { std.sys.Fs.stat(tmp)?.len } catch { std.sys.IoError { .. } => 0 }) }
     let now_s = std.sys.Clock.wall().ns / 1_000_000_000
-    if out_size == 0 || out_size >= in_size {
+    if result == Attempt.TooBig || out_size == 0 || out_size >= in_size {
         let _ = try std.sys.Fs.remove(tmp)
         std.sync.Shared.with_mutex(st, { mut s =>
             s.jobs_dirty = true
@@ -342,7 +566,7 @@ pub fn run_job(st: std.sync.Shared<std.sync.Mutex<State>>, job: Job)
                     j.progress = 100.0
                     j.elapsed_s = elapsed
                     j.finished_at = now_s
-                    j.message = "Aucun gain : le fichier converti n'était pas plus léger, original conservé"
+                    j.message = if result == Attempt.TooBig { "@job.too_big" } else { "@job.no_gain" }
                 }
             }
         })
@@ -358,7 +582,7 @@ pub fn run_job(st: std.sync.Shared<std.sync.Mutex<State>>, job: Job)
         std.sys.Fs.rename(tmp, final_path)?
     }
     if moved is .Err(err) {
-        set_job_failed(st, id, "failed", "Converti mais impossible de déplacer le résultat (${err.kind}) : $tmp")
+        set_job_failed(st, id, "failed", "@job.move_failed|${err.kind}|$tmp")
         return
     }
     std.sync.Shared.with_mutex(st, { mut s =>
@@ -371,11 +595,28 @@ pub fn run_job(st: std.sync.Shared<std.sync.Mutex<State>>, job: Job)
                 j.elapsed_s = elapsed
                 j.finished_at = now_s
                 j.output = final_path.clone()
-                j.message = if job.replace { "Original remplacé" } else { "Copie créée à côté de l'original" }
+                j.message = if job.replace { "@job.replaced" } else { "@job.copied" }
+            }
+        }
+        // Copy mode: the original stays, so the copy joins the list beside it.
+        if !job.replace {
+            let orig = s.videos.find({ v => v.path == job.path })
+            if orig is .Some(o) {
+                let leaf = final_path.rfind("/") ?? 0
+                let name_v: view str = final_path[leaf + 1..final_path.len()]
+                let name = name_v.to_owned()
+                let dir_rel = std.path.parent(o.rel) ?? ""
+                s.videos.push(Video {
+                    path: final_path.clone(), name: name.clone(),
+                    rel: if dir_rel == "" || dir_rel == "." { name.clone() } else { std.path.join(dir_rel, name) },
+                    codec: job.codec.clone(), size: out_size, mtime: now_s * 1_000_000_000,
+                    bitrate: if o.duration_s > 0.0 { (out_size.to_f64() * 8.0 / o.duration_s).to_u64() } else { 0 },
+                    ..o
+                })
             }
         }
         for v in mut s.videos {
-            if v.path == job.path {
+            if job.replace && v.path == job.path {
                 v.codec = job.codec.clone()
                 v.size = out_size
                 v.path = final_path.clone()
@@ -384,10 +625,35 @@ pub fn run_job(st: std.sync.Shared<std.sync.Mutex<State>>, job: Job)
                 let new_name_v: view str = final_path[leaf + 1..final_path.len()]
                 v.name = new_name_v.to_owned()
                 v.rel = if dir_rel == "" || dir_rel == "." { v.name.clone() } else { std.path.join(dir_rel, v.name) }
+                v.bitrate = if v.duration_s > 0.0 { (out_size.to_f64() * 8.0 / v.duration_s).to_u64() } else { v.bitrate }
             }
         }
         s.videos_dirty = true
     })
+}
+
+test "hdr metadata is read and passed to x265 / SVT-AV1" {
+    let frame = "side_data_type=Mastering display metadata\nred_x=34000/50000\nred_y=16000/50000\ngreen_x=13250/50000\ngreen_y=34500/50000\nblue_x=7500/50000\nblue_y=3000/50000\nwhite_point_x=15635/50000\nwhite_point_y=16450/50000\nmin_luminance=50/10000\nmax_luminance=10000000/10000\nside_data_type=Content light level metadata\nmax_content=1000\nmax_average=400\n"
+    let h = parse_hdr("codec_name=hevc\ncolor_transfer=smpte2084\n", frame)
+    assert h.kind == "hdr10"
+    assert h.master_x265 == "G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,50)"
+    assert h.master_svt == "G(0.2650,0.6900)B(0.1500,0.0600)R(0.6800,0.3200)WP(0.3127,0.3290)L(1000.0000,0.0050)"
+    assert h.cll == "1000,400"
+    let x = enc("libx265", "hevc", "cpu", "x")
+    assert hdr_params(x, h).contains(":master-display=G(13250,34500)")
+    assert hdr_params(x, h).contains(":max-cll=1000,400")
+    assert hdr_args(enc("hevc_nvenc", "hevc", "nvidia", "x"), h).contains("main10")
+    let sdr = parse_hdr("codec_name=h264\ncolor_transfer=bt709\n", "")
+    assert sdr.kind == ""
+    assert hdr_args(x, sdr).is_empty()
+}
+
+test "hardware decode and disk space" {
+    assert hwdec_args(enc("hevc_nvenc", "hevc", "nvidia", "x"), true, false) == ["-hwaccel", "cuda"]
+    assert hwdec_args(enc("libsvtav1", "av1", "cpu", "x"), true, false) == ["-hwaccel", "cuda"]
+    assert hwdec_args(enc("libx265", "hevc", "cpu", "x"), false, false).is_empty()
+    assert parse_df("Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/sda1 100 40 2048 40% /data\n") == 2048 * 1024
+    assert parse_df("") == 0
 }
 
 /// The encoding thread: detects encoders once, then runs queued jobs one by

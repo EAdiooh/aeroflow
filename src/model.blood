@@ -26,6 +26,8 @@ pub struct Video {
     duration_s: f64,
     bitrate: u64,
     probed: bool,
+    /// "" (SDR), "hdr10", "hlg" or "dv" (Dolby Vision).
+    hdr: str = "",
 }
 
 /// One conversion request and where it stands.
@@ -51,6 +53,8 @@ pub struct Job {
     elapsed_s: u64,
     /// When the job ended (Unix seconds, 0 = unknown / not finished).
     finished_at: i64 = 0,
+    /// Decode on the GPU when one is there (falls back to software on failure).
+    hwdec: bool = true,
     /// Codec of the source file when the job was queued ("" = unknown, jobs from before 0.3).
     src_codec: str = "",
     cancel: bool,
@@ -206,6 +210,11 @@ pub struct NewJobs {
     quality: u64,
     preset: str,
     replace: bool,
+    /// Leave out files whose bitrate is already low for their resolution.
+    skip_light: bool = true,
+    /// Convert Dolby Vision files too (their DV layer is lost; HDR10 base kept).
+    allow_dv: bool = false,
+    hwdec: bool = true,
 }
 
 @derive(std.Json)
@@ -411,6 +420,29 @@ pub fn request_scan(mut s: State, scope: str) {
         s.scan_scope = scope.clone()
     }
     s.scan_requested = true
+}
+
+/// Below this overall bitrate (bit/s) a file of `height` lines is "already
+/// light": re-encoding it would save little and cost quality.
+pub fn light_limit(height: u64) -> u64 {
+    if height >= 2000 { 8_000_000 }
+    else if height >= 1400 { 5_000_000 }
+    else if height >= 1000 { 3_000_000 }
+    else if height >= 700 { 1_500_000 }
+    else { 800_000 }
+}
+
+pub fn is_light(v: Video) -> bool {
+    v.bitrate > 0 && v.height > 0 && v.bitrate < light_limit(v.height)
+}
+
+test "light files" {
+    let v = Video { library: 1, path: "/a", rel: "a", name: "a", size: 1, mtime: 0, codec: "h264", width: 1920, height: 1080,
+        duration_s: 1.0, bitrate: 2_000_000, probed: true }
+    assert is_light(v)
+    assert !is_light(Video { bitrate: 9_000_000, ..v.clone() })
+    assert !is_light(Video { bitrate: 0, ..v.clone() })
+    assert light_limit(2160) == 8_000_000
 }
 
 pub fn valid_kind(k: str) -> str {

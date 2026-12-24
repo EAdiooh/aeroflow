@@ -4,7 +4,7 @@ A small home-grown "FileFlows": AeroFlow walks your video library (movies, TV sh
 
 - Server written in **[Blood](https://github.com/anomalyco/blood)** (v0.0.22): `src/*.blood`
 - **SQLite** database through **bsqlite**, the SQLite 3 engine written entirely in Blood (`pkg/bsqlite` in the Blood repository)
-- One framework-free web page (`web/index.html`) dressed by interchangeable **CSS themes** (see [Themes](#themes)). The UI text is in French.
+- One framework-free web page (`web/index.html`) dressed by interchangeable **CSS themes** (see [Themes](#themes)), in **French or English** (FR · EN switch, remembered per browser)
 - Runs in **Docker** (Ubuntu 24.04 + ffmpeg 6.1) and is built to sit in an **\*arr** stack (Sonarr, Radarr…)
 
 ## Quick start
@@ -24,6 +24,38 @@ docker compose up -d --build
 | Intel / AMD GPU | `docker compose -f docker-compose.yml -f docker-compose.vaapi.yml up -d --build` |
 
 For NVIDIA, the host needs the NVIDIA driver and the **NVIDIA Container Toolkit**.
+
+## Unraid
+
+AeroFlow ships an Unraid template (`unraid/aeroflow.xml`) and a prebuilt image, `ghcr.io/eadiooh/aeroflow:latest`, published by GitHub Actions on every push to `main`.
+
+**Install**
+1. *Docker ▸ Add Container ▸ Template repositories*: add `https://github.com/EAdiooh/aeroflow`, save, then pick **AeroFlow** in the template list.
+   Alternatively, copy `unraid/aeroflow.xml` to `/boot/config/plugins/dockerMan/templates-user/my-aeroflow.xml` on the flash drive.
+2. Check the paths:
+
+| Setting | Default | |
+|---|---|---|
+| Media share → `/data` | `/mnt/user/data` | the same share Sonarr / Radarr use (TRaSH layout) |
+| Appdata → `/config` | `/mnt/user/appdata/aeroflow` | database and ffmpeg logs |
+| Web UI port | `8080` | |
+| `PUID` / `PGID` / `UMASK` | `99` / `100` / `002` | Unraid's `nobody:users`, like your other containers |
+
+3. Open the Web UI and add your libraries (for example `/data/media/movies` and `/data/media/tv`).
+
+**NVIDIA GPU** (e.g. a GTX 1060)
+1. Install the **Nvidia-Driver** plugin from Community Applications and reboot if asked.
+2. In the container: add `--runtime=nvidia` to **Extra Parameters** (advanced view).
+3. Set `NVIDIA_VISIBLE_DEVICES` to your GPU UUID, shown on the Nvidia-Driver plugin page (or `all`). Keep `NVIDIA_DRIVER_CAPABILITIES` at `compute,video,utility`.
+4. The status bar should show **NVIDIA** in green after the encoder test. The conversion panel then tells you which codecs run on the card. A GTX 1060 does H.265 on NVENC, while AV1 falls back to the CPU.
+
+**Intel Quick Sync / AMD**
+1. Install **Intel-GPU-TOP** (Intel) or **Radeon-TOP** (AMD); they load the driver and expose `/dev/dri`.
+2. Set **GPU device (Intel / AMD)** to `/dev/dri`. The render group is joined automatically at startup.
+
+**Updating**: *Docker ▸ Check for Updates* pulls the newest `latest` image.
+
+> The GitHub package is private the first time it is published. Make it public once (*GitHub ▸ your profile ▸ Packages ▸ aeroflow ▸ Package settings ▸ Change visibility*) so Unraid can pull it without logging in.
 
 ## In an *arr stack
 
@@ -48,6 +80,22 @@ While encoding, ffmpeg writes to a hidden file (`.name.aeroflow-<id>.mkv`) next 
 - without that option, a copy `name.x265.mkv` or `name.av1.mkv` is written next to it.
 
 Every audio, subtitle and attachment track is copied as is. Only the video is re-encoded, into MKV.
+
+### Safety nets
+
+- **HDR is preserved.** Scans detect HDR10, HLG and Dolby Vision (badge and "HDR" filter). HDR10 / HLG sources are encoded in 10-bit with their BT.2020 / PQ or HLG colour tags. With x265 and SVT-AV1, the mastering display and MaxCLL / MaxFALL metadata are copied too. GPU encoders keep the 10-bit output and colour tags; ffmpeg 6.1 does not pass the mastering metadata to them.
+- **Dolby Vision is skipped by default**: its DV layer would be lost (the HDR10 base would remain). Tick "Convertir aussi le Dolby Vision" to convert anyway.
+- **Already light files are skipped by default.** Under 8 Mb/s in 4K, 5 Mb/s in 1440p, 3 Mb/s in 1080p, 1.5 Mb/s in 720p and 0.8 Mb/s below, re-encoding saves little and costs quality. They show a "léger" (light) tag and have their own filter. This uses the overall file bitrate, audio included.
+- **Disk space is checked** before each job: the folder must have room for a temporary file as big as the source, plus a margin. Otherwise the job fails with a clear message.
+- **Early stop**: if the converted file grows bigger than the source while encoding, ffmpeg is stopped and the original kept.
+
+### GPU decoding
+
+With "Décodage GPU" (on by default), the source is decoded on the GPU too: CUDA for NVIDIA, VA-API for Intel / AMD. This also applies to CPU encoders, so an AV1 software encode on a GTX 1060 still decodes on the card. If a job fails with hardware decoding, it is retried automatically with software decoding, and the log says so.
+
+### ffmpeg logs
+
+Every job keeps its log: the full ffmpeg command, ffmpeg's output and AeroFlow's notes (encoder, HDR metadata, retries). Open it with **Journal** in the queue, live while the job runs, or download it. Logs live in `/config/logs/` and are deleted when you clear finished jobs.
 
 ## Themes
 
@@ -113,7 +161,9 @@ Everything is stored in `/config/aeroflow.db`, a real SQLite 3 file written by b
 - **`libraries`**: the libraries (name, folder, kind, enabled).
 - **`themes`**: custom themes (name, CSS).
 - **`jobs`**: the queue and conversion history, with finish time and source codec.
-- **`media`**: the result of the last scan. It is the ffprobe cache: after a restart the library shows up immediately, and only new or changed files (size or date) are probed again.
+- **`media`**: the result of the last scan, HDR type included. It is the ffprobe cache: after a restart the library shows up immediately, and only new or changed files (size or date) are probed again.
+
+API messages are keys such as `@ack.lib_added|Movies`, which the page translates; job and scan messages work the same way.
 
 Every save rewrites a table inside one transaction (`BEGIN … COMMIT`), so a crash leaves either the old or the new version, never a half-written file. A dedicated thread is the only database writer: HTTP requests, scans and encodes mark the state as changed, and that thread saves it within half a second, even during a long encode.
 
@@ -131,6 +181,8 @@ src/encode.blood      GPU / encoder detection, ffmpeg arguments, encoder thread,
 src/store.blood       SQLite persistence (bsqlite): libraries, jobs, cache, themes, migrations; writer thread
 src/model.blood       shared types and text helpers
 docker/entrypoint.sh  PUID / PGID / UMASK and GPU groups
+unraid/               Unraid template and icon
+.github/workflows/    image build, published to ghcr.io
 web/index.html        the page: structure, base style (variables), JavaScript
 web/themes/*.css      built-in themes: aero.css, blood.css (Anton + IBM Plex Mono from Google Fonts, Impact / Menlo fallback offline)
 ```
@@ -143,7 +195,7 @@ API:
 - libraries: `GET /api/libraries`, `POST /api/libraries` (`{name, path, kind}`), `PUT /api/libraries/{id}` (`{name, kind, enabled}`), `DELETE /api/libraries/{id}`
 - folder browser: `POST /api/browse` (`{path}`)
 - themes: `GET /theme.css` (this browser's theme), `GET /themes/{id}`, `GET /api/themes`, `GET /api/themes/{id}`, `POST /api/themes` (`{name, css}`), `PUT /api/themes/{id}`, `DELETE /api/themes/{id}`
-- conversions: `GET /api/jobs`, `POST /api/jobs` (`{paths, codec, encoder, quality, preset, replace}`), `POST /api/jobs/{id}/cancel`, `POST /api/jobs/{id}/retry`, `POST /api/jobs/clear`
+- conversions: `GET /api/jobs`, `POST /api/jobs` (`{paths, codec, encoder, quality, preset, replace, skip_light, allow_dv, hwdec}`), `POST /api/jobs/{id}/cancel`, `POST /api/jobs/{id}/retry`, `POST /api/jobs/clear`, `GET /api/jobs/{id}/log`
 - health: `GET /healthz`
 
 ## Development without Docker

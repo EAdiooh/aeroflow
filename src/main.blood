@@ -67,7 +67,7 @@ pub fn main() -> u8 {
             gpu_nvidia: false, gpu_dri: false, gpu_nvidia_name: "", gpu_dri_name: "",
             browse_root: browse_root.clone(), data_dir: data.clone(), ffmpeg_version: "",
         })
-        std.sys.Stdio.eprintln("AeroFlow 0.2.0 — http://0.0.0.0:$port  ($lib_count bibliothèque(s), dossiers sous $browse_root)")
+        std.sys.Stdio.eprintln("AeroFlow 0.3.0 — http://0.0.0.0:$port  ($lib_count bibliothèque(s), dossiers sous $browse_root)")
 
         let code: u8 = provide { Api(st, page) } {
             scope {

@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>AeroFlow</Name>
+  <Repository>ghcr.io/eadiooh/aeroflow:latest</Repository>
+  <Registry>https://github.com/EAdiooh/aeroflow/pkgs/container/aeroflow</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/EAdiooh/aeroflow/issues</Support>
+  <Project>https://github.com/EAdiooh/aeroflow</Project>
+  <Overview>AeroFlow scans your movie and TV libraries, shows what weighs the most, and re-encodes videos to H.265 or AV1 with ffmpeg, on the GPU when one is available (NVIDIA NVENC, Intel Quick Sync, VA-API). HDR is preserved, Dolby Vision and already light files are skipped, and a result bigger than the original is thrown away. Built to sit next to Sonarr / Radarr: mount the same /data share.&#xD;
+&#xD;
+NVIDIA: install the "Nvidia-Driver" plugin, add --runtime=nvidia to Extra Parameters and put your GPU UUID (or "all") in NVIDIA_VISIBLE_DEVICES.&#xD;
+Intel / AMD: install the "Intel-GPU-TOP" or "Radeon-TOP" plugin and set the GPU device to /dev/dri.</Overview>
+  <Category>MediaApp:Video Tools:</Category>
+  <WebUI>http://[IP]:[PORT:8080]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/EAdiooh/aeroflow/main/unraid/aeroflow.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/EAdiooh/aeroflow/main/unraid/aeroflow.png</Icon>
+  <ExtraParams/>
+  <PostArgs/>
+  <CPUset/>
+  <DateInstalled/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires>For NVIDIA GPUs: the Nvidia-Driver plugin, then --runtime=nvidia in Extra Parameters. For Intel / AMD GPUs: the Intel-GPU-TOP or Radeon-TOP plugin, then /dev/dri as the GPU device.</Requires>
+  <Config Name="Web UI port" Target="8080" Default="8080" Mode="tcp" Description="Port of the web interface." Type="Port" Display="always" Required="true" Mask="false">8080</Config>
+  <Config Name="Media share" Target="/data" Default="/mnt/user/data" Mode="rw" Description="Same media root as Sonarr / Radarr (TRaSH guides: /mnt/user/data). Libraries (e.g. /data/media/movies, /data/media/tv) are added from the web UI." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/data</Config>
+  <Config Name="Appdata" Target="/config" Default="/mnt/user/appdata/aeroflow" Mode="rw" Description="SQLite database (libraries, history, themes) and ffmpeg logs." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/aeroflow</Config>
+  <Config Name="GPU device (Intel / AMD)" Target="/dev/dri" Default="" Mode="" Description="Set to /dev/dri for Intel Quick Sync or VA-API (Intel / AMD). Leave empty for NVIDIA or CPU only." Type="Device" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="NVIDIA_VISIBLE_DEVICES" Target="NVIDIA_VISIBLE_DEVICES" Default="all" Mode="" Description="NVIDIA only (with --runtime=nvidia in Extra Parameters): GPU UUID from the Nvidia-Driver plugin page, or all." Type="Variable" Display="always" Required="false" Mask="false">all</Config>
+  <Config Name="NVIDIA_DRIVER_CAPABILITIES" Target="NVIDIA_DRIVER_CAPABILITIES" Default="compute,video,utility" Mode="" Description="NVIDIA only: needs at least video (NVENC / NVDEC) and utility (nvidia-smi)." Type="Variable" Display="advanced" Required="false" Mask="false">compute,video,utility</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User the process runs as. Unraid: 99 (nobody), like your other containers." Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group the process runs as. Unraid: 100 (users)." Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
+  <Config Name="UMASK" Target="UMASK" Default="002" Mode="" Description="Permissions of created files (002 = group writable, as in the TRaSH guides)." Type="Variable" Display="advanced" Required="false" Mask="false">002</Config>
+  <Config Name="Default theme" Target="AEROFLOW_THEME" Default="aero" Mode="" Description="Theme for browsers that have not picked one: aero or blood (each browser can switch)." Type="Variable" Display="advanced" Required="false" Mask="false">aero</Config>
+  <Config Name="Disable GPU" Target="AEROFLOW_DISABLE_GPU" Default="0" Mode="" Description="1 = software encoders only, even with a GPU passed in." Type="Variable" Display="advanced" Required="false" Mask="false">0</Config>
+</Container>

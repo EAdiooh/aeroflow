@@ -1,12 +1,12 @@
 namespace aeroflow
 
 /// What ffprobe tells us about a file.
-@derive(Copy)
 pub struct Probe {
     width: u64,
     height: u64,
     duration_s: f64,
     bitrate: u64,
+    hdr: str = "",
 }
 
 /// A file found on disk before probing.
@@ -23,6 +23,8 @@ pub struct Found {
 pub fn parse_probe(out: str) -> (str, Probe) {
     let codec = ""
     let p = Probe { width: 0, height: 0, duration_s: 0.0, bitrate: 0 }
+    let transfer = ""
+    let dv = false
     for line in out.lines() {
         let eq = line.find("=") ?? line.len()
         if eq >= line.len() { continue }
@@ -35,7 +37,10 @@ pub fn parse_probe(out: str) -> (str, Probe) {
         else if k == "height" && p.height == 0 { p.height = to_u64(v) }
         else if k == "duration" && p.duration_s == 0.0 { p.duration_s = to_f64(v) }
         else if k == "bit_rate" && v != "N/A" { p.bitrate = to_u64(v) }
+        else if k == "color_transfer" && transfer == "" { transfer = v.clone() }
+        else if k == "side_data_type" && v.contains("DOVI") { dv = true }
     }
+    p.hdr = if dv { "dv" } else if transfer == "smpte2084" { "hdr10" } else if transfer == "arib-std-b67" { "hlg" } else { "" }
     (codec, p)
 }
 
@@ -43,7 +48,7 @@ pub fn parse_probe(out: str) -> (str, Probe) {
 pub fn probe(path: str) -> (str, Probe) needs { std.sys.Process } {
     let cmd = std.sys.command("ffprobe")
     for a in ["-v", "error", "-select_streams", "V:0",
-              "-show_entries", "stream=codec_name,width,height:format=duration,bit_rate",
+              "-show_entries", "stream=codec_name,width,height,color_transfer:stream_side_data=side_data_type:format=duration,bit_rate",
               "-of", "default=nw=1"] {
         std.sys.arg(mut cmd, a)
     }
@@ -130,7 +135,7 @@ pub fn scanner(move st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.
                 s.scanning = true
                 s.scan_done = 0
                 s.scan_total = 0
-                s.scan_message = "Exploration des dossiers…"
+                s.scan_message = "@scan.exploring"
                 let scope = s.scan_scope.clone()
                 s.scan_scope = ""
                 let on = s.libraries.clone()
@@ -145,7 +150,7 @@ pub fn scanner(move st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.
         let files = Vec.new<Found>()
         let temps = Vec.new<(str, u64)>()
         for lib in libs {
-            std.sync.Shared.with_mutex(st, { mut s => s.scan_message = "Exploration de « ${lib.name} »…" })
+            std.sync.Shared.with_mutex(st, { mut s => s.scan_message = "@scan.exploring_lib|${lib.name}" })
             let start = if scope == "" { lib.path.clone() } else { scope.clone() }
             let (f, t) = walk(start, lib.path, lib.id)
             files.append_move(move f)
@@ -162,7 +167,7 @@ pub fn scanner(move st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.
         }
         std.sync.Shared.with_mutex(st, { mut s =>
             s.scan_total = total
-            s.scan_message = "Analyse de $total vidéos…"
+            s.scan_message = "@scan.probing|$total"
         })
 
         let fresh = Vec.with_capacity<Video>(total)
@@ -177,7 +182,7 @@ pub fn scanner(move st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.
                     library: f.library, path: f.path.clone(), rel: f.rel.clone(), name: f.name.clone(),
                     size: f.size, mtime: f.mtime, codec,
                     width: p.width, height: p.height, duration_s: p.duration_s,
-                    bitrate: p.bitrate, probed: true,
+                    bitrate: p.bitrate, probed: true, hdr: p.hdr,
                 })
             }
             i = i + 1
@@ -202,9 +207,9 @@ pub fn scanner(move st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.
             s.videos_dirty = true
             s.scanning = false
             s.scan_done = total
-            s.scan_message = if s.libraries.is_empty() { "Aucune bibliothèque : ajoutez-en une" }
-                else if scope != "" { "$total vidéos analysées dans $scope ($found au total)" }
-                else { "$found vidéos trouvées" }
+            s.scan_message = if s.libraries.is_empty() { "@scan.no_lib" }
+                else if scope != "" { "@scan.partial|$total|$scope|$found" }
+                else { "@scan.found|$found" }
         })
         continue(tick + 1)
     }
@@ -225,4 +230,11 @@ test "ffprobe output is parsed" {
     assert p.height == 1080
     assert p.bitrate == 8000000
     assert p.duration_s > 5400.0
+    assert p.hdr == ""
+    let (_, h) = parse_probe("codec_name=hevc\nwidth=3840\nheight=2160\ncolor_transfer=smpte2084\nduration=10\n")
+    assert h.hdr == "hdr10"
+    let (_, d) = parse_probe("codec_name=hevc\ncolor_transfer=smpte2084\nside_data_type=DOVI configuration record\n")
+    assert d.hdr == "dv"
+    let (_, g) = parse_probe("codec_name=hevc\ncolor_transfer=arib-std-b67\n")
+    assert g.hdr == "hlg"
 }

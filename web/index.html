@@ -179,8 +179,17 @@ td.name .p{font-size:11.5px; color:var(--faint); overflow:hidden; text-overflow:
 .scan-dir{font-size:11px; margin-left:8px; opacity:0; background:none; border:0; color:var(--accent); cursor:pointer; text-decoration:underline; font-family:inherit}
 .tree tr.tf:hover .scan-dir{opacity:1}
 @media (hover:none){ .scan-dir{opacity:1} }
+.tag.hdr{color:#8a5cd6; border-color:currentColor}
+.tag.hdr.dv{color:#c0398f}
+.tag.light{color:var(--faint); border-style:dashed; text-transform:lowercase; font-weight:600}
+.options{display:flex; flex-direction:column; gap:10px}
+.lang-btn b{color:var(--accent)}
+.theme-wrap{display:flex; gap:6px; align-items:center}
+.log-box{width:min(1100px,100%)}
+.log{margin:0; max-height:70vh; overflow:auto; background:#0d1117; color:#c9d1d9; font:12px/1.5 var(--mono); padding:12px; border-radius:8px; white-space:pre-wrap; word-break:break-all}
+.modal-box h3 .btn + .btn{margin-left:6px}
 /* theme menu & manager */
-.theme-wrap{position:relative}
+.theme-wrap{position:relative; z-index:30}
 .theme-menu{position:absolute; right:0; top:calc(100% + 6px); z-index:30; min-width:230px; background:var(--card-bg); color:var(--fg); border:1px solid var(--card-border); border-radius:var(--radius); box-shadow:0 10px 30px rgba(0,0,0,.18); padding:6px}
 .theme-menu button{display:flex; align-items:center; gap:8px; width:100%; text-align:left; background:none; border:0; padding:8px 10px; border-radius:8px; font:inherit; color:inherit; cursor:pointer}
 .theme-menu button:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
@@ -218,39 +227,36 @@ footer{margin-top:18px; text-align:center; font-size:12px; color:var(--faint)}
   <header class="top">
     <div class="brand">
       <span class="logo" aria-hidden="true"></span>
-      <div class="titles"><h1 class="title">AeroFlow</h1><p class="subtitle">Allégez votre vidéothèque — H.265, AV1 et AV2 avec ffmpeg</p></div>
+      <div class="titles"><h1 class="title">AeroFlow</h1><p class="subtitle" data-i18n="subtitle"></p></div>
     </div>
-    <nav class="views"><a href="#" data-view="dash" class="on">Tableau de bord</a><a href="#stats" data-view="stats">Statistiques</a></nav>
-    <div class="status" id="status"><span class="chip wait">Détection des encodeurs…</span></div>
+    <nav class="views"><a href="#" data-view="dash" class="on" data-i18n="nav.dash"></a><a href="#stats" data-view="stats" data-i18n="nav.stats"></a></nav>
+    <div class="status" id="status"><span class="chip wait" data-i18n="hw.detecting"></span></div>
     <div class="theme-wrap" id="theme-slot">
-      <button class="btn ghost small theme-btn" id="themebtn" aria-haspopup="true">🎨 Thème</button>
+      <button class="btn ghost small lang-btn" id="langbtn" title="Langue / Language">FR · EN</button>
+      <button class="btn ghost small theme-btn" id="themebtn" aria-haspopup="true">🎨 <span data-i18n="theme.btn"></span></button>
       <div class="theme-menu" id="thememenu" hidden></div>
     </div>
   </header>
-  <div class="tagline">
-    une vidéothèque <mark>ridiculement légère</mark>.<br>
-    réencode en <mark>H.265</mark>, <mark>AV1</mark> et <mark class="dim">AV2</mark> avec ffmpeg.<br>
-    sur le <mark>GPU</mark> quand il y en a un. sans toucher à la qualité.
-  </div>
-  <div class="alpha"><b>écrit en blood.</b> pré-alpha. gardez une copie de ce qui compte.</div>
+  <div class="tagline" id="tagline"></div>
+  <div class="alpha" id="alpha"></div>
 
   <!-- ===================== DASHBOARD ===================== -->
   <main id="dashview">
     <section class="kpis">
-      <div class="kpi"><div class="k">Vidéothèque</div><div class="v" id="s-total">—</div><div class="s" id="s-count">0 vidéo</div></div>
-      <div class="kpi"><div class="k">À optimiser</div><div class="v" id="s-old">—</div><div class="s" id="s-oldcount">—</div></div>
-      <div class="kpi"><div class="k">Gain estimé</div><div class="v good" id="s-est">—</div><div class="s" id="s-estcodec">vers H.265</div></div>
-      <div class="kpi"><div class="k">Espace libéré</div><div class="v good" id="s-saved">0 o</div><div class="s" id="s-done">0 conversion</div></div>
-      <div class="kpi"><div class="k">File d'attente</div><div class="v" id="s-queue">0</div><div class="s" id="s-running">aucune en cours</div></div>
+      <div class="kpi"><div class="k" data-i18n="kpi.library"></div><div class="v" id="s-total">—</div><div class="s" id="s-count"></div></div>
+      <div class="kpi"><div class="k" data-i18n="kpi.todo"></div><div class="v" id="s-old">—</div><div class="s" id="s-oldcount"></div></div>
+      <div class="kpi"><div class="k" data-i18n="kpi.est"></div><div class="v good" id="s-est">—</div><div class="s" id="s-estcodec"></div></div>
+      <div class="kpi"><div class="k" data-i18n="kpi.saved"></div><div class="v good" id="s-saved">0</div><div class="s" id="s-done"></div></div>
+      <div class="kpi"><div class="k" data-i18n="kpi.queue"></div><div class="v" id="s-queue">0</div><div class="s" id="s-running"></div></div>
     </section>
 
     <div class="layout">
       <div class="col-main">
         <section class="card" id="sec-libs">
           <div class="card-head">
-            <h2>Bibliothèques <span class="count" id="libscount">0</span></h2>
-            <p class="card-desc">Les dossiers surveillés. Comme dans Sonarr et Radarr : un dossier par type de contenu. Montez votre dossier de médias sur <b>/data</b>, le reste se règle ici.</p>
-            <div class="card-tools"><button class="btn small" id="addlib">+ Ajouter</button></div>
+            <h2><span data-i18n="libs.title"></span> <span class="count" id="libscount">0</span></h2>
+            <p class="card-desc" data-i18n-html="libs.desc"></p>
+            <div class="card-tools"><button class="btn small" id="addlib" data-i18n="libs.add"></button></div>
           </div>
           <div class="card-body">
             <div class="libs" id="libs"></div>
@@ -258,11 +264,11 @@ footer{margin-top:18px; text-align:center; font-size:12px; color:var(--faint)}
               <div class="crumbs" id="crumbs"></div>
               <div class="dirs" id="dirs"></div>
               <div class="addrow">
-                <input type="text" id="libname" placeholder="Nom (Films, Séries…)" aria-label="Nom de la bibliothèque">
-                <select id="libkind" aria-label="Type"><option value="films">Films</option><option value="series">Séries</option><option value="autre">Autre</option></select>
-                <button class="btn good small" id="libsave">Ajouter ce dossier</button>
-                <button class="btn small" id="libscan" hidden>Analyser ce dossier</button>
-                <button class="btn ghost small" id="libcancel">Annuler</button>
+                <input type="text" id="libname" data-i18n-ph="libs.name_ph">
+                <select id="libkind"><option value="films" data-i18n="kind.films"></option><option value="series" data-i18n="kind.series"></option><option value="autre" data-i18n="kind.autre"></option></select>
+                <button class="btn good small" id="libsave" data-i18n="libs.save"></button>
+                <button class="btn small" id="libscan" hidden data-i18n="libs.scan_here"></button>
+                <button class="btn ghost small" id="libcancel" data-i18n="common.cancel"></button>
               </div>
               <div class="hint" id="browsehint" style="margin-top:8px"></div>
             </div>
@@ -271,44 +277,46 @@ footer{margin-top:18px; text-align:center; font-size:12px; color:var(--faint)}
 
         <section class="card" id="sec-videos">
           <div class="card-head">
-            <h2>Vidéos <span class="count" id="libcount">0</span></h2>
-            <p class="card-desc">Chaque vidéo des bibliothèques actives, analysée par ffprobe et triée par taille.</p>
-            <div class="card-tools"><button class="btn ghost small" id="rescan">⟳ Relancer l'analyse</button></div>
+            <h2><span data-i18n="vids.title"></span> <span class="count" id="libcount">0</span></h2>
+            <p class="card-desc" data-i18n="vids.desc"></p>
+            <div class="card-tools"><button class="btn ghost small" id="rescan" data-i18n="vids.rescan"></button></div>
           </div>
           <div class="card-body">
-            <div class="scanline" id="scanline" hidden><span id="scanmsg">Analyse…</span><div class="bar"><i id="scanbar" style="width:0%"></i></div></div>
+            <div class="scanline" id="scanline" hidden><span id="scanmsg"></span><div class="bar"><i id="scanbar" style="width:0%"></i></div></div>
             <div class="tabs" id="ftabs">
-              <button class="tab on" data-f="todo">À optimiser<span class="n" data-c="todo"></span></button>
-              <button class="tab" data-f="all">Tout<span class="n" data-c="all"></span></button>
+              <button class="tab on" data-f="todo"><span data-i18n="f.todo"></span><span class="n" data-c="todo"></span></button>
+              <button class="tab" data-f="all"><span data-i18n="f.all"></span><span class="n" data-c="all"></span></button>
               <button class="tab" data-f="h264">H.264<span class="n" data-c="h264"></span></button>
               <button class="tab" data-f="hevc">H.265<span class="n" data-c="hevc"></span></button>
               <button class="tab" data-f="av1">AV1<span class="n" data-c="av1"></span></button>
-              <button class="tab" data-f="other">Autres<span class="n" data-c="other"></span></button>
+              <button class="tab" data-f="hdr">HDR<span class="n" data-c="hdr"></span></button>
+              <button class="tab" data-f="light"><span data-i18n="f.light"></span><span class="n" data-c="light"></span></button>
+              <button class="tab" data-f="other"><span data-i18n="f.other"></span><span class="n" data-c="other"></span></button>
             </div>
             <div class="toolbar">
-              <div class="grow"><input type="search" id="q" placeholder="Rechercher un film, une série…" aria-label="Rechercher"></div>
-              <select id="flib" aria-label="Bibliothèque"><option value="all">Toutes les bibliothèques</option></select>
-              <select id="fsize" aria-label="Taille minimale">
-                <option value="0">Toutes tailles</option><option value="500">&gt; 500 Mo</option><option value="1000">&gt; 1 Go</option>
+              <div class="grow"><input type="search" id="q" data-i18n-ph="vids.search"></div>
+              <select id="flib"></select>
+              <select id="fsize">
+                <option value="0" data-i18n="size.any"></option><option value="500">&gt; 500 Mo</option><option value="1000">&gt; 1 Go</option>
                 <option value="4000">&gt; 4 Go</option><option value="10000">&gt; 10 Go</option>
               </select>
-              <button class="btn ghost small" id="selall">Tout sélectionner</button>
+              <button class="btn ghost small" id="selall"></button>
             </div>
             <div class="tablewrap">
               <table class="vids">
                 <thead><tr>
                   <th style="width:32px"></th>
-                  <th data-sort="name">Fichier</th>
-                  <th data-sort="codec">Codec</th>
-                  <th data-sort="height" class="hide-sm">Déf.</th>
-                  <th data-sort="duration_s" class="hide-sm">Durée</th>
-                  <th data-sort="bitrate" class="hide-sm r">Débit</th>
-                  <th data-sort="size" class="r">Taille</th>
-                  <th data-sort="est" class="r">Gain</th>
+                  <th data-sort="name" data-i18n="col.file"></th>
+                  <th data-sort="codec" data-i18n="col.codec"></th>
+                  <th data-sort="height" class="hide-sm" data-i18n="col.res"></th>
+                  <th data-sort="duration_s" class="hide-sm" data-i18n="col.dur"></th>
+                  <th data-sort="bitrate" class="hide-sm r" data-i18n="col.rate"></th>
+                  <th data-sort="size" class="r" data-i18n="col.size"></th>
+                  <th data-sort="est" class="r" data-i18n="col.gain"></th>
                 </tr></thead>
                 <tbody id="rows"></tbody>
               </table>
-              <div class="empty" id="empty" hidden><span id="emptymsg">Aucune vidéo.</span></div>
+              <div class="empty" id="empty" hidden><span id="emptymsg"></span></div>
             </div>
           </div>
         </section>
@@ -317,29 +325,34 @@ footer{margin-top:18px; text-align:center; font-size:12px; color:var(--faint)}
       <aside class="col-side">
         <section class="card" id="sec-convert">
           <div class="card-head">
-            <h2>Conversion</h2>
-            <p class="card-desc">Seule la vidéo est réencodée : audio, sous-titres et pièces jointes sont copiés tels quels. Un résultat plus lourd que l'original est jeté, l'original reste.</p>
+            <h2 data-i18n="conv.title"></h2>
+            <p class="card-desc" data-i18n="conv.desc"></p>
           </div>
           <div class="card-body">
-            <div class="field"><div class="k">Codec cible <b id="codechint"></b></div>
+            <div class="field"><div class="k"><span data-i18n="conv.codec"></span> <b id="codechint"></b></div>
               <div class="tabs" id="codectabs"><button class="tab on" data-c="hevc">H.265<span class="hw" data-hw="hevc"></span></button><button class="tab" data-c="av1">AV1<span class="hw" data-hw="av1"></span></button><button class="tab" data-c="av2">AV2<span class="hw" data-hw="av2"></span></button></div></div>
-            <div class="hwinfo" id="hwinfo">Détection du matériel…</div>
-            <div class="field"><div class="k"><label for="encoder">Encodeur</label></div><select id="encoder"></select></div>
-            <div class="field"><div class="k"><label for="quality">Qualité</label> <b id="qval"></b></div>
-              <input type="range" id="quality" min="14" max="45" value="23"><div class="hint">Plus bas = plus fidèle, plus lourd.</div></div>
-            <div class="field"><div class="k">Vitesse</div>
-              <div class="tabs" id="presettabs"><button class="tab" data-p="fast">Rapide</button><button class="tab on" data-p="balanced">Équilibré</button><button class="tab" data-p="quality">Qualité max</button></div></div>
-            <div class="field"><label class="check"><input type="checkbox" id="replace"><span>Remplacer l'original<br><span class="hint">Seulement si le résultat est plus léger. Sinon une copie <b>.x265.mkv</b> / <b>.av1.mkv</b> est créée à côté.</span></span></label></div>
-            <div class="hint selinfo" id="selinfo">Aucune vidéo sélectionnée</div>
-            <button class="btn good cta" id="go" disabled>Convertir</button>
+            <div class="hwinfo" id="hwinfo"></div>
+            <div class="field"><div class="k"><label for="encoder" data-i18n="conv.encoder"></label></div><select id="encoder"></select></div>
+            <div class="field"><div class="k"><label for="quality" data-i18n="conv.quality"></label> <b id="qval"></b></div>
+              <input type="range" id="quality" min="14" max="45" value="23"><div class="hint" data-i18n="conv.quality_hint"></div></div>
+            <div class="field"><div class="k" data-i18n="conv.speed"></div>
+              <div class="tabs" id="presettabs"><button class="tab" data-p="fast" data-i18n="speed.fast"></button><button class="tab on" data-p="balanced" data-i18n="speed.balanced"></button><button class="tab" data-p="quality" data-i18n="speed.quality"></button></div></div>
+            <div class="field options">
+              <label class="check"><input type="checkbox" id="replace"><span><span data-i18n="opt.replace"></span><br><span class="hint" data-i18n-html="opt.replace_hint"></span></span></label>
+              <label class="check"><input type="checkbox" id="skiplight" checked><span><span data-i18n="opt.skip_light"></span><br><span class="hint" data-i18n="opt.skip_light_hint"></span></span></label>
+              <label class="check"><input type="checkbox" id="allowdv"><span><span data-i18n="opt.allow_dv"></span><br><span class="hint" data-i18n="opt.allow_dv_hint"></span></span></label>
+              <label class="check"><input type="checkbox" id="hwdec" checked><span><span data-i18n="opt.hwdec"></span><br><span class="hint" data-i18n="opt.hwdec_hint"></span></span></label>
+            </div>
+            <div class="hint selinfo" id="selinfo"></div>
+            <button class="btn good cta" id="go" disabled></button>
           </div>
         </section>
 
         <section class="card" id="sec-queue">
           <div class="card-head">
-            <h2>File d'attente <span class="count" id="jobcount">0</span></h2>
-            <p class="card-desc">Une tâche à la fois, pour ne pas saturer le GPU. Reprise automatique après un redémarrage.</p>
-            <div class="card-tools"><button class="btn ghost small" id="clear">Vider terminées</button></div>
+            <h2><span data-i18n="queue.title"></span> <span class="count" id="jobcount">0</span></h2>
+            <p class="card-desc" data-i18n="queue.desc"></p>
+            <div class="card-tools"><button class="btn ghost small" id="clear" data-i18n="queue.clear"></button></div>
           </div>
           <div class="card-body"><div class="jobs" id="jobs"></div></div>
         </section>
@@ -350,63 +363,71 @@ footer{margin-top:18px; text-align:center; font-size:12px; color:var(--faint)}
   <!-- ===================== STATISTICS ===================== -->
   <main id="statsview" hidden>
     <section class="kpis">
-      <div class="kpi"><div class="k">Total libéré</div><div class="v good" id="k-total">—</div><div class="s">depuis le début</div></div>
-      <div class="kpi"><div class="k">Fichiers</div><div class="v" id="k-files">—</div><div class="s">conversions réussies</div></div>
-      <div class="kpi"><div class="k">Gain moyen</div><div class="v" id="k-pct">—</div><div class="s">de la taille d'origine</div></div>
-      <div class="kpi"><div class="k">Record</div><div class="v good" id="k-best">—</div><div class="s" id="k-bestname"></div></div>
+      <div class="kpi"><div class="k" data-i18n="st.total"></div><div class="v good" id="k-total">—</div><div class="s" data-i18n="st.total_s"></div></div>
+      <div class="kpi"><div class="k" data-i18n="st.files"></div><div class="v" id="k-files">—</div><div class="s" data-i18n="st.files_s"></div></div>
+      <div class="kpi"><div class="k" data-i18n="st.avg"></div><div class="v" id="k-pct">—</div><div class="s" data-i18n="st.avg_s"></div></div>
+      <div class="kpi"><div class="k" data-i18n="st.best"></div><div class="v good" id="k-best">—</div><div class="s" id="k-bestname"></div></div>
     </section>
     <section class="card" id="sec-chart">
-      <div class="card-head"><h2>Espace gagné au fil du temps</h2><p class="card-desc">L'espace libéré par chaque conversion terminée, cumulé dans le temps.</p></div>
+      <div class="card-head"><h2 data-i18n="st.chart"></h2><p class="card-desc" data-i18n="st.chart_desc"></p></div>
       <div class="card-body"><div id="chart"></div></div>
     </section>
     <section class="card" id="sec-pies">
-      <div class="card-head"><h2>Avant / après</h2><p class="card-desc">La place occupée par chaque codec, avant les conversions et maintenant. Survolez une part pour le détail.</p></div>
+      <div class="card-head"><h2 data-i18n="st.pies"></h2><p class="card-desc" data-i18n="st.pies_desc"></p></div>
       <div class="card-body pies">
-        <figure class="pie"><div class="k">Bibliothèque avant</div><div id="pie-before"></div><ul class="legend" id="pie-before-leg"></ul></figure>
-        <figure class="pie"><div class="k">Bibliothèque maintenant</div><div id="pie-now"></div><ul class="legend" id="pie-now-leg"></ul></figure>
-        <figure class="pie"><div class="k">Fichiers convertis</div><div id="pie-conv"></div><ul class="legend" id="pie-conv-leg"></ul></figure>
+        <figure class="pie"><div class="k" data-i18n="st.pie_before"></div><div id="pie-before"></div><ul class="legend" id="pie-before-leg"></ul></figure>
+        <figure class="pie"><div class="k" data-i18n="st.pie_now"></div><div id="pie-now"></div><ul class="legend" id="pie-now-leg"></ul></figure>
+        <figure class="pie"><div class="k" data-i18n="st.pie_conv"></div><div id="pie-conv"></div><ul class="legend" id="pie-conv-leg"></ul></figure>
       </div>
     </section>
     <section class="card" id="sec-tree">
       <div class="card-head">
-        <h2>Gain par fichier</h2>
-        <p class="card-desc">Rangé comme sur le disque : bibliothèque ▸ série ▸ saison ▸ épisodes. Cliquez pour déplier.</p>
+        <h2 data-i18n="st.tree"></h2>
+        <p class="card-desc" data-i18n="st.tree_desc"></p>
         <div class="card-tools">
-          <div class="tabs" style="margin:0"><button class="tab on" data-ssort="gain">Par gain</button><button class="tab" data-ssort="pct">Par %</button><button class="tab" data-ssort="name">Par nom</button></div>
-          <button class="btn ghost small" id="expandall">Tout déplier / replier</button>
+          <div class="tabs" style="margin:0"><button class="tab on" data-ssort="gain" data-i18n="st.by_gain"></button><button class="tab" data-ssort="pct" data-i18n="st.by_pct"></button><button class="tab" data-ssort="name" data-i18n="st.by_name"></button></div>
+          <button class="btn ghost small" id="expandall" data-i18n="st.expand"></button>
         </div>
       </div>
       <div class="card-body tablewrap" style="max-height:none">
         <table class="tree">
-          <thead><tr><th>Nom</th><th class="r">Fichiers</th><th class="r">Avant</th><th class="r">Après</th><th class="r">Gagné</th><th class="r">%</th><th class="r hide-sm">Le</th></tr></thead>
+          <thead><tr><th data-i18n="col.name"></th><th class="r" data-i18n="col.files"></th><th class="r" data-i18n="col.before"></th><th class="r" data-i18n="col.after"></th><th class="r" data-i18n="col.saved"></th><th class="r">%</th><th class="r hide-sm" data-i18n="col.date"></th></tr></thead>
           <tbody id="treebody"></tbody>
         </table>
       </div>
     </section>
   </main>
 
-  <footer><span id="foot">AeroFlow · serveur écrit en Blood</span> · <span id="dbline"></span></footer>
+  <footer><span id="foot">AeroFlow</span> · <span id="dbline"></span></footer>
 </div>
 
 <!-- ===================== THEME MANAGER ===================== -->
 <div class="modal" id="thememgr" hidden>
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="tm-title">
-    <h3 id="tm-title">Thèmes <button class="btn ghost small" id="tm-close">Fermer</button></h3>
+    <h3 id="tm-title"><span data-i18n="theme.title"></span> <button class="btn ghost small" id="tm-close" data-i18n="common.close"></button></h3>
     <div class="tlist" id="tm-list"></div>
     <div class="editor" id="tm-editor" hidden>
       <div class="row">
-        <input type="text" id="tm-name" placeholder="Nom du thème" aria-label="Nom du thème">
-        <select id="tm-from" aria-label="Partir de"></select>
-        <label class="btn ghost small" style="cursor:pointer">Importer un .css<input type="file" id="tm-file" accept=".css,text/css" hidden></label>
+        <input type="text" id="tm-name" data-i18n-ph="theme.name_ph">
+        <select id="tm-from"></select>
+        <label class="btn ghost small" style="cursor:pointer"><span data-i18n="theme.import"></span><input type="file" id="tm-file" accept=".css,text/css" hidden></label>
       </div>
-      <textarea id="tm-css" spellcheck="false" aria-label="CSS du thème" placeholder=":root { --accent: #ff5e90; }"></textarea>
+      <textarea id="tm-css" spellcheck="false" placeholder=":root { --accent: #ff5e90; }"></textarea>
       <div class="row" style="margin-top:10px">
-        <label class="check"><input type="checkbox" id="tm-live" checked><span>Aperçu en direct</span></label>
-        <span class="hint" style="flex:1">Un thème est un fichier CSS chargé après le style de base. Le plus simple : redéfinir les variables de <b>:root</b> (--bg, --fg, --accent, --card-bg…). Pour tout changer, partez d'Aero ou de Blood.</span>
-        <button class="btn ghost small" id="tm-reset">Annuler</button>
-        <button class="btn good small" id="tm-save">Enregistrer et utiliser</button>
+        <label class="check"><input type="checkbox" id="tm-live" checked><span data-i18n="theme.live"></span></label>
+        <span class="hint" style="flex:1" data-i18n-html="theme.help"></span>
+        <button class="btn ghost small" id="tm-reset" data-i18n="common.cancel"></button>
+        <button class="btn good small" id="tm-save" data-i18n="theme.save"></button>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- ===================== FFMPEG LOG ===================== -->
+<div class="modal" id="logmodal" hidden>
+  <div class="modal-box log-box" role="dialog" aria-modal="true" aria-labelledby="log-title">
+    <h3 id="log-title"><span id="log-name"></span> <button class="btn ghost small" id="log-dl" data-i18n="log.download"></button><button class="btn ghost small" id="log-close" data-i18n="common.close"></button></h3>
+    <pre class="log" id="log-text"></pre>
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -415,115 +436,308 @@ footer{margin-top:18px; text-align:center; font-size:12px; color:var(--faint)}
 "use strict";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ===================== i18n ===================== */
+const I18N = {
+fr: {
+  "subtitle":"Allégez votre vidéothèque — H.265, AV1 et AV2 avec ffmpeg",
+  "tagline":"une vidéothèque <mark>ridiculement légère</mark>.<br>réencode en <mark>H.265</mark>, <mark>AV1</mark> et <mark class=\"dim\">AV2</mark> avec ffmpeg.<br>sur le <mark>GPU</mark> quand il y en a un. sans toucher à la qualité.",
+  "alpha":"<b>écrit en blood.</b> pré-alpha. gardez une copie de ce qui compte.",
+  "nav.dash":"Tableau de bord","nav.stats":"Statistiques","theme.btn":"Thème",
+  "kpi.library":"Vidéothèque","kpi.todo":"À optimiser","kpi.est":"Gain estimé","kpi.saved":"Espace libéré","kpi.queue":"File d'attente",
+  "kpi.videos":"{0} vidéo(s)","kpi.todo_s":"{0} en H.264 / anciens codecs","kpi.est_s":"si tout passe en {0}","kpi.done_s":"{0} conversion(s)",
+  "kpi.running":"1 en cours d'encodage","kpi.waiting":"en attente","kpi.idle":"aucune en cours",
+  "libs.title":"Bibliothèques","libs.add":"+ Ajouter","libs.save":"Ajouter ce dossier","libs.scan_here":"Analyser ce dossier","libs.name_ph":"Nom (Films, Séries…)",
+  "libs.desc":"Les dossiers surveillés. Comme dans Sonarr et Radarr : un dossier par type de contenu. Montez votre dossier de médias sur <b>/data</b>, le reste se règle ici.",
+  "libs.empty":"Aucune bibliothèque. Ajoutez votre dossier films ou séries, comme dans Sonarr / Radarr.",
+  "libs.stat":"{0} vidéo(s) · {1}","libs.disabled":"Désactivée","libs.scan":"Analyser","libs.rename":"Renommer","libs.disable":"Désactiver","libs.enable":"Activer","libs.remove":"Retirer",
+  "libs.all":"Toutes les bibliothèques","libs.confirm_remove":"Retirer la bibliothèque « {0} » ? Aucun fichier ne sera supprimé.","libs.rename_prompt":"Nouveau nom",
+  "browse.parent":"Dossier parent","browse.none":"Aucun sous-dossier.","browse.chosen":"Dossier choisi : <b>{0}</b>","browse.here":" · {0} vidéo(s) directement dedans",
+  "browse.in_lib":"Déjà dans « {0} » : vous pouvez analyser ce dossier seul. ",
+  "kind.films":"Films","kind.series":"Séries","kind.autre":"Autre",
+  "vids.title":"Vidéos","vids.desc":"Chaque vidéo des bibliothèques actives, analysée par ffprobe et triée par taille.","vids.rescan":"⟳ Relancer l'analyse",
+  "vids.search":"Rechercher un film, une série…","vids.sel_all":"Tout sélectionner","vids.unsel_all":"Tout désélectionner",
+  "vids.scanning":"Analyse en cours…","vids.no_lib":"Aucune bibliothèque : ajoutez votre dossier films ou séries ci-dessus.","vids.none_filter":"Aucune vidéo pour ce filtre.","vids.none":"Aucune vidéo dans les bibliothèques actives.",
+  "vids.light":"léger","vids.light_t":"Débit déjà bas pour cette définition ({0} < {1}) : peu à gagner",
+  "f.todo":"À optimiser","f.all":"Tout","f.light":"Légers","f.other":"Autres","size.any":"Toutes tailles",
+  "col.file":"Fichier","col.codec":"Codec","col.res":"Déf.","col.dur":"Durée","col.rate":"Débit","col.size":"Taille","col.gain":"Gain",
+  "col.name":"Nom","col.files":"Fichiers","col.before":"Avant","col.after":"Après","col.saved":"Gagné","col.date":"Le",
+  "conv.title":"Conversion","conv.desc":"Seule la vidéo est réencodée : audio, sous-titres et pièces jointes sont copiés tels quels. Un résultat plus lourd que l'original est jeté, l'original reste.",
+  "conv.codec":"Codec cible","conv.encoder":"Encodeur","conv.quality":"Qualité","conv.quality_hint":"Plus bas = plus fidèle, plus lourd.","conv.speed":"Vitesse",
+  "conv.auto":"Automatique","conv.go":"Convertir","conv.go_n":"Convertir {0} vidéo(s) en {1}{2}",
+  "conv.sel_none":"Sélectionnez des vidéos dans la liste.","conv.sel":"<b>{0}</b> vidéo(s) · <b>{1}</b> · gain estimé <span class=\"save\">−{2}</span>",
+  "conv.sel_skip":"<br>{0} ignorée(s) : {1}","conv.skip_light":"{0} déjà légère(s)","conv.skip_dv":"{0} Dolby Vision","conv.with_hdr":"<br>dont {0} en HDR, conservé en 10 bits",
+  "conv.confirm_replace":"Remplacer les originaux de {0} vidéo(s) quand le résultat est plus léger ?",
+  "hint.hevc":"lu partout, ~45 % plus léger que le H.264","hint.av1":"~20 % de mieux que le H.265, lecteur récent requis","hint.av2":"expérimental, très lent",
+  "q.vhigh":"très haute","q.high":"haute","q.same":"identique à l'œil","q.good":"bonne","q.eco":"économique",
+  "speed.fast":"Rapide","speed.balanced":"Équilibré","speed.quality":"Qualité max",
+  "opt.replace":"Remplacer l'original","opt.replace_hint":"Seulement si le résultat est plus léger. Sinon une copie <b>.x265.mkv</b> / <b>.av1.mkv</b> est créée à côté.",
+  "opt.skip_light":"Ignorer les fichiers déjà légers","opt.skip_light_hint":"Débit sous 8 Mb/s en 4K, 3 Mb/s en 1080p, 1,5 Mb/s en 720p : peu à gagner, qualité à perdre.",
+  "opt.allow_dv":"Convertir aussi le Dolby Vision","opt.allow_dv_hint":"La couche Dolby Vision serait perdue (le HDR10 de base reste). Désactivé : ces fichiers sont ignorés.",
+  "opt.hwdec":"Décodage GPU","opt.hwdec_hint":"Décode la source sur le GPU (CUDA / VA-API). En cas d'échec, nouvel essai automatique en logiciel.",
+  "hw.detecting":"Détection des encodeurs…","hw.testing":"Test des encodeurs…","hw.none":"Aucun encodeur {0} disponible dans ce conteneur.",
+  "hw.gpu":"Encodé sur le <b>GPU</b> : {0} — {1}.","hw.cpu_warn":"{0} sera encodé par le <b>processeur</b> ({1}). {2} Comptez nettement plus long qu'un encodage GPU.",
+  "hw.alt":" Pour rester sur le GPU, choisissez <b>{0}</b>.","hw.cpu_manual":"Encodé par le <b>processeur</b> ({0}), choisi manuellement : le GPU {1} est disponible.",
+  "hw.cpu_nogpu":"Encodé par le <b>processeur</b> ({0}) : aucun GPU n'est visible dans le conteneur.","hw.the_hevc":"Le H.265","hw.the_x":"L'{0}",
+  "hw.cpu":"processeur","hw.gpu_nv":"GPU NVIDIA","hw.gpu_dri":"GPU Intel / AMD","hw.your_nv":"votre GPU NVIDIA","hw.your_dri":"votre GPU Intel / AMD",
+  "why.av2":"Aucun GPU n'encode l'AV2 pour l'instant.","why.av1_nv":"{0} ne sait pas encoder l'AV1 : il faut une GeForce RTX 40xx ou plus récente.",
+  "why.av1_dri":"{0} ne sait pas encoder l'AV1 (il faut une Intel Arc / Core Ultra ou une AMD Radeon RX 7000).","why.hevc_none":"Ce ffmpeg n'a pas d'encodeur H.265 pour ce GPU.",
+  "why.hevc_fail":"L'essai d'encodage H.265 sur {0} a échoué : vérifiez le pilote et l'accès du conteneur au GPU (NVIDIA Container Toolkit ou /dev/dri).",
+  "chip.nv_on":"GPU NVIDIA visible","chip.nv_off":"Aucun GPU NVIDIA","chip.qsv":"Intel Quick Sync","chip.dri_on":"/dev/dri présent","chip.dri_off":"/dev/dri absent","chip.cpu":"Encodeurs logiciels","chip.db":"Base SQLite",
+  "queue.title":"File d'attente","queue.desc":"Une tâche à la fois, pour ne pas saturer le GPU. Reprise automatique après un redémarrage.","queue.clear":"Vider terminées","queue.empty":"Rien en cours. La file est vide.",
+  "job.cancel":"Annuler","job.retry":"Réessayer","job.log":"Journal","job.left":"reste ~{0}",
+  "status.queued":"En attente","status.running":"En cours","status.done":"Terminé","status.skipped":"Ignoré","status.failed":"Échec","status.cancelled":"Annulé",
+  "log.download":"Télécharger","log.empty":"(journal vide pour l'instant)","log.title":"Journal ffmpeg — #{0} {1}",
+  "st.total":"Total libéré","st.total_s":"depuis le début","st.files":"Fichiers","st.files_s":"conversions réussies","st.avg":"Gain moyen","st.avg_s":"de la taille d'origine","st.best":"Record",
+  "st.chart":"Espace gagné au fil du temps","st.chart_desc":"L'espace libéré par chaque conversion terminée, cumulé dans le temps.","st.chart_empty":"La courbe apparaîtra après la première conversion.",
+  "st.pies":"Avant / après","st.pies_desc":"La place occupée par chaque codec, avant les conversions et maintenant. Survolez une part pour le détail.",
+  "st.pie_before":"Bibliothèque avant","st.pie_now":"Bibliothèque maintenant","st.pie_conv":"Fichiers convertis","st.pie_files":"{0} fichiers","st.no_gain":"aucun gain","st.converted":"{0} convertis",
+  "st.tree":"Gain par fichier","st.tree_desc":"Rangé comme sur le disque : bibliothèque ▸ série ▸ saison ▸ épisodes. Cliquez pour déplier.","st.tree_empty":"Aucune conversion terminée pour l'instant.",
+  "st.by_gain":"Par gain","st.by_pct":"Par %","st.by_name":"Par nom","st.expand":"Tout déplier / replier","st.out_lib":"Hors bibliothèque","st.before_tracking":"avant le suivi","st.ignored":"(ignoré)","st.scan":"analyser",
+  "pie.other":"Anciens codecs","pie.unknown":"Inconnu","pie.left":"Reste","pie.saved":"Gagné",
+  "theme.title":"Thèmes","theme.name_ph":"Nom du thème","theme.import":"Importer un .css","theme.live":"Aperçu en direct","theme.save":"Enregistrer et utiliser","theme.manage":"Gérer les thèmes…",
+  "theme.help":"Un thème est un fichier CSS chargé après le style de base. Le plus simple : redéfinir les variables de <b>:root</b> (--bg, --fg, --accent, --card-bg…). Pour tout changer, partez d'Aero ou de Blood.",
+  "theme.builtin":"intégré","theme.custom":"perso","theme.used":"utilisé","theme.use":"Utiliser","theme.dup":"Dupliquer","theme.dl":"Télécharger","theme.edit":"Modifier","theme.del":"Supprimer","theme.new":"+ Nouveau thème",
+  "theme.from":"Partir de…","theme.vars":"Variables seules (minimal)","theme.copy":"{0} (copie)","theme.mine":"Mon thème","theme.confirm_del":"Supprimer le thème « {0} » ?","theme.confirm_replace":"Remplacer le CSS en cours d'édition ?","theme.created":"Thème « {0} » créé",
+  "common.cancel":"Annuler","common.close":"Fermer","common.error":"Erreur : {0}",
+  "@job.queued":"En attente","@job.running":"Encodage en cours","@job.retry_sw":"Échec du décodage GPU : nouvel essai en décodage logiciel","@job.cancelled":"Annulé","@job.cancelling":"Annulation…","@job.resumed":"Reprise après redémarrage",
+  "@job.no_encoder":"Aucun encodeur {0} disponible dans ce conteneur","@job.missing":"Fichier introuvable ou vide","@job.no_space":"Espace disque insuffisant : {0} libres, {1} nécessaires",
+  "@job.spawn_failed":"Impossible de lancer ffmpeg ({0})","@job.ffmpeg_failed":"ffmpeg a échoué (voir le journal) : {0}","@job.no_gain":"Aucun gain : le fichier converti n'était pas plus léger, original conservé",
+  "@job.too_big":"Arrêté : le fichier converti dépassait déjà l'original, original conservé","@job.move_failed":"Converti mais impossible de déplacer le résultat ({0}) : {1}",
+  "@job.replaced":"Original remplacé","@job.copied":"Copie créée à côté de l'original",
+  "@scan.exploring":"Exploration des dossiers…","@scan.exploring_lib":"Exploration de « {0} »…","@scan.probing":"Analyse de {0} vidéos…","@scan.no_lib":"Aucune bibliothèque : ajoutez-en une",
+  "@scan.partial":"{0} vidéos analysées dans {1} ({2} au total)","@scan.found":"{0} vidéos trouvées",
+  "@ack.scan_all":"Analyse de toutes les bibliothèques lancée","@ack.scan_dir":"Analyse de {0} lancée (bibliothèque « {1} »)","@ack.lib_added":"Bibliothèque « {0} » ajoutée, analyse lancée",
+  "@ack.lib_updated":"Bibliothèque mise à jour","@ack.lib_removed":"Bibliothèque retirée (aucun fichier supprimé)","@ack.ok":"OK","@ack.cleared":"{0} tâche(s) retirée(s)",
+  "@ack.jobs_added":"{0} fichier(s) ajouté(s) à la file","@ack.on_gpu":" : encodage sur le GPU ({0})","@ack.on_cpu":" : encodage sur le processeur ({0})","@ack.on_none":" : aucun encodeur disponible",
+  "@ack.skipped":" — ignorés : {0}","@ack.theme_deleted":"Thème « {0} » supprimé","@ack.theme_saved":"Thème « {0} » enregistré",
+  "@err.outside_root":"Le dossier doit être dans {0}","@err.no_dir":"Dossier introuvable dans le conteneur : {0}","@err.overlap":"Ce dossier chevauche la bibliothèque « {0} » ({1})",
+  "@err.not_in_lib":"Ce dossier n'est dans aucune bibliothèque active","@err.codec":"Codec inconnu : {0}","@err.job_404":"Tâche introuvable","@err.lib_404":"Bibliothèque introuvable",
+  "@err.theme_name":"Donnez un nom au thème","@err.theme_long":"Nom trop long (60 caractères au plus)","@err.css_empty":"Le CSS est vide","@err.css_big":"CSS trop gros (512 Ko au plus)",
+  "@err.theme_404":"Thème introuvable","@err.theme_builtin":"Les thèmes intégrés ne se modifient pas : dupliquez-le pour créer le vôtre",
+  "@db.read":"Base {0} illisible : {1}","@db.write":"Écriture de {0} impossible : {1}"
+},
+en: {
+  "subtitle":"Shrink your video library — H.265, AV1 and AV2 with ffmpeg",
+  "tagline":"a <mark>ridiculously light</mark> video library.<br>re-encodes to <mark>H.265</mark>, <mark>AV1</mark> and <mark class=\"dim\">AV2</mark> with ffmpeg.<br>on the <mark>GPU</mark> when there is one. without touching quality.",
+  "alpha":"<b>written in blood.</b> pre-alpha. keep a copy of what matters.",
+  "nav.dash":"Dashboard","nav.stats":"Statistics","theme.btn":"Theme",
+  "kpi.library":"Library","kpi.todo":"To optimise","kpi.est":"Estimated saving","kpi.saved":"Space freed","kpi.queue":"Queue",
+  "kpi.videos":"{0} video(s)","kpi.todo_s":"{0} in H.264 / older codecs","kpi.est_s":"if everything goes {0}","kpi.done_s":"{0} conversion(s)",
+  "kpi.running":"1 encoding now","kpi.waiting":"waiting","kpi.idle":"nothing running",
+  "libs.title":"Libraries","libs.add":"+ Add","libs.save":"Add this folder","libs.scan_here":"Scan this folder","libs.name_ph":"Name (Movies, TV…)",
+  "libs.desc":"The folders AeroFlow watches. Like Sonarr and Radarr: one folder per kind of content. Mount your media root at <b>/data</b>, the rest is set here.",
+  "libs.empty":"No library yet. Add your movies or TV folder, as in Sonarr / Radarr.",
+  "libs.stat":"{0} video(s) · {1}","libs.disabled":"Disabled","libs.scan":"Scan","libs.rename":"Rename","libs.disable":"Disable","libs.enable":"Enable","libs.remove":"Remove",
+  "libs.all":"All libraries","libs.confirm_remove":"Remove the library \"{0}\"? No file will be deleted.","libs.rename_prompt":"New name",
+  "browse.parent":"Parent folder","browse.none":"No subfolder.","browse.chosen":"Selected folder: <b>{0}</b>","browse.here":" · {0} video(s) directly inside",
+  "browse.in_lib":"Already in \"{0}\": you can scan just this folder. ",
+  "kind.films":"Movies","kind.series":"TV shows","kind.autre":"Other",
+  "vids.title":"Videos","vids.desc":"Every video of the enabled libraries, probed by ffprobe and sorted by size.","vids.rescan":"⟳ Rescan",
+  "vids.search":"Search a movie, a show…","vids.sel_all":"Select all","vids.unsel_all":"Unselect all",
+  "vids.scanning":"Scanning…","vids.no_lib":"No library: add your movies or TV folder above.","vids.none_filter":"No video for this filter.","vids.none":"No video in the enabled libraries.",
+  "vids.light":"light","vids.light_t":"Bitrate already low for this resolution ({0} < {1}): little to gain",
+  "f.todo":"To optimise","f.all":"All","f.light":"Light","f.other":"Other","size.any":"Any size",
+  "col.file":"File","col.codec":"Codec","col.res":"Res.","col.dur":"Length","col.rate":"Bitrate","col.size":"Size","col.gain":"Saving",
+  "col.name":"Name","col.files":"Files","col.before":"Before","col.after":"After","col.saved":"Saved","col.date":"On",
+  "conv.title":"Conversion","conv.desc":"Only the video is re-encoded: audio, subtitles and attachments are copied as is. A result bigger than the original is thrown away and the original stays.",
+  "conv.codec":"Target codec","conv.encoder":"Encoder","conv.quality":"Quality","conv.quality_hint":"Lower = more faithful, bigger.","conv.speed":"Speed",
+  "conv.auto":"Automatic","conv.go":"Convert","conv.go_n":"Convert {0} video(s) to {1}{2}",
+  "conv.sel_none":"Select videos in the list.","conv.sel":"<b>{0}</b> video(s) · <b>{1}</b> · estimated saving <span class=\"save\">−{2}</span>",
+  "conv.sel_skip":"<br>{0} skipped: {1}","conv.skip_light":"{0} already light","conv.skip_dv":"{0} Dolby Vision","conv.with_hdr":"<br>{0} in HDR, kept as 10-bit",
+  "conv.confirm_replace":"Replace the originals of {0} video(s) when the result is smaller?",
+  "hint.hevc":"plays everywhere, ~45% smaller than H.264","hint.av1":"~20% better than H.265, needs a recent player","hint.av2":"experimental, very slow",
+  "q.vhigh":"very high","q.high":"high","q.same":"visually identical","q.good":"good","q.eco":"economical",
+  "speed.fast":"Fast","speed.balanced":"Balanced","speed.quality":"Best quality",
+  "opt.replace":"Replace the original","opt.replace_hint":"Only when the result is smaller. Otherwise a <b>.x265.mkv</b> / <b>.av1.mkv</b> copy is written next to it.",
+  "opt.skip_light":"Skip files that are already light","opt.skip_light_hint":"Bitrate under 8 Mb/s in 4K, 3 Mb/s in 1080p, 1.5 Mb/s in 720p: little to gain, quality to lose.",
+  "opt.allow_dv":"Convert Dolby Vision too","opt.allow_dv_hint":"The Dolby Vision layer would be lost (the HDR10 base stays). Off: those files are skipped.",
+  "opt.hwdec":"GPU decoding","opt.hwdec_hint":"Decodes the source on the GPU (CUDA / VA-API). If that fails, it retries in software automatically.",
+  "hw.detecting":"Detecting encoders…","hw.testing":"Testing encoders…","hw.none":"No {0} encoder available in this container.",
+  "hw.gpu":"Encoded on the <b>GPU</b>: {0} — {1}.","hw.cpu_warn":"{0} will be encoded by the <b>CPU</b> ({1}). {2} Expect it to take much longer than a GPU encode.",
+  "hw.alt":" To stay on the GPU, pick <b>{0}</b>.","hw.cpu_manual":"Encoded by the <b>CPU</b> ({0}), chosen manually: the GPU {1} is available.",
+  "hw.cpu_nogpu":"Encoded by the <b>CPU</b> ({0}): no GPU is visible in the container.","hw.the_hevc":"H.265","hw.the_x":"{0}",
+  "hw.cpu":"CPU","hw.gpu_nv":"NVIDIA GPU","hw.gpu_dri":"Intel / AMD GPU","hw.your_nv":"your NVIDIA GPU","hw.your_dri":"your Intel / AMD GPU",
+  "why.av2":"No GPU encodes AV2 yet.","why.av1_nv":"{0} cannot encode AV1: that needs a GeForce RTX 40 series or newer.",
+  "why.av1_dri":"{0} cannot encode AV1 (that needs an Intel Arc / Core Ultra or an AMD Radeon RX 7000).","why.hevc_none":"This ffmpeg has no H.265 encoder for this GPU.",
+  "why.hevc_fail":"The H.265 test encode on {0} failed: check the driver and the container's access to the GPU (NVIDIA Container Toolkit or /dev/dri).",
+  "chip.nv_on":"NVIDIA GPU visible","chip.nv_off":"No NVIDIA GPU","chip.qsv":"Intel Quick Sync","chip.dri_on":"/dev/dri present","chip.dri_off":"/dev/dri missing","chip.cpu":"Software encoders","chip.db":"SQLite database",
+  "queue.title":"Queue","queue.desc":"One job at a time, so the GPU is never overloaded. Resumes automatically after a restart.","queue.clear":"Clear finished","queue.empty":"Nothing running. The queue is empty.",
+  "job.cancel":"Cancel","job.retry":"Retry","job.log":"Log","job.left":"~{0} left",
+  "status.queued":"Queued","status.running":"Running","status.done":"Done","status.skipped":"Skipped","status.failed":"Failed","status.cancelled":"Cancelled",
+  "log.download":"Download","log.empty":"(log empty for now)","log.title":"ffmpeg log — #{0} {1}",
+  "st.total":"Total freed","st.total_s":"since the start","st.files":"Files","st.files_s":"successful conversions","st.avg":"Average saving","st.avg_s":"of the original size","st.best":"Record",
+  "st.chart":"Space saved over time","st.chart_desc":"Space freed by every finished conversion, accumulated over time.","st.chart_empty":"The curve appears after the first conversion.",
+  "st.pies":"Before / after","st.pies_desc":"Space taken by each codec, before the conversions and now. Hover a slice for details.",
+  "st.pie_before":"Library before","st.pie_now":"Library now","st.pie_conv":"Converted files","st.pie_files":"{0} files","st.no_gain":"no saving","st.converted":"{0} converted",
+  "st.tree":"Saving per file","st.tree_desc":"Laid out as on disk: library ▸ show ▸ season ▸ episodes. Click to expand.","st.tree_empty":"No finished conversion yet.",
+  "st.by_gain":"By saving","st.by_pct":"By %","st.by_name":"By name","st.expand":"Expand / collapse all","st.out_lib":"Outside libraries","st.before_tracking":"before tracking","st.ignored":"(skipped)","st.scan":"scan",
+  "pie.other":"Older codecs","pie.unknown":"Unknown","pie.left":"Left","pie.saved":"Saved",
+  "theme.title":"Themes","theme.name_ph":"Theme name","theme.import":"Import a .css","theme.live":"Live preview","theme.save":"Save and use","theme.manage":"Manage themes…",
+  "theme.help":"A theme is a CSS file loaded after the base style. The simplest: redefine the <b>:root</b> variables (--bg, --fg, --accent, --card-bg…). To change everything, start from Aero or Blood.",
+  "theme.builtin":"built-in","theme.custom":"custom","theme.used":"in use","theme.use":"Use","theme.dup":"Duplicate","theme.dl":"Download","theme.edit":"Edit","theme.del":"Delete","theme.new":"+ New theme",
+  "theme.from":"Start from…","theme.vars":"Variables only (minimal)","theme.copy":"{0} (copy)","theme.mine":"My theme","theme.confirm_del":"Delete the theme \"{0}\"?","theme.confirm_replace":"Replace the CSS being edited?","theme.created":"Theme \"{0}\" created",
+  "common.cancel":"Cancel","common.close":"Close","common.error":"Error: {0}",
+  "@job.queued":"Queued","@job.running":"Encoding","@job.retry_sw":"GPU decoding failed: retrying with software decoding","@job.cancelled":"Cancelled","@job.cancelling":"Cancelling…","@job.resumed":"Resumed after a restart",
+  "@job.no_encoder":"No {0} encoder available in this container","@job.missing":"File missing or empty","@job.no_space":"Not enough disk space: {0} free, {1} needed",
+  "@job.spawn_failed":"Could not start ffmpeg ({0})","@job.ffmpeg_failed":"ffmpeg failed (see the log): {0}","@job.no_gain":"No saving: the converted file was not smaller, original kept",
+  "@job.too_big":"Stopped: the converted file was already bigger than the original, original kept","@job.move_failed":"Converted but the result could not be moved ({0}): {1}",
+  "@job.replaced":"Original replaced","@job.copied":"Copy written next to the original",
+  "@scan.exploring":"Walking folders…","@scan.exploring_lib":"Walking \"{0}\"…","@scan.probing":"Probing {0} videos…","@scan.no_lib":"No library: add one",
+  "@scan.partial":"{0} videos probed in {1} ({2} in total)","@scan.found":"{0} videos found",
+  "@ack.scan_all":"Scan of every library started","@ack.scan_dir":"Scan of {0} started (library \"{1}\")","@ack.lib_added":"Library \"{0}\" added, scan started",
+  "@ack.lib_updated":"Library updated","@ack.lib_removed":"Library removed (no file deleted)","@ack.ok":"OK","@ack.cleared":"{0} job(s) removed",
+  "@ack.jobs_added":"{0} file(s) added to the queue","@ack.on_gpu":": encoding on the GPU ({0})","@ack.on_cpu":": encoding on the CPU ({0})","@ack.on_none":": no encoder available",
+  "@ack.skipped":" — skipped: {0}","@ack.theme_deleted":"Theme \"{0}\" deleted","@ack.theme_saved":"Theme \"{0}\" saved",
+  "@err.outside_root":"The folder must be inside {0}","@err.no_dir":"Folder not found in the container: {0}","@err.overlap":"This folder overlaps the library \"{0}\" ({1})",
+  "@err.not_in_lib":"This folder is not in any enabled library","@err.codec":"Unknown codec: {0}","@err.job_404":"Job not found","@err.lib_404":"Library not found",
+  "@err.theme_name":"Give the theme a name","@err.theme_long":"Name too long (60 characters max)","@err.css_empty":"The CSS is empty","@err.css_big":"CSS too big (512 KB max)",
+  "@err.theme_404":"Theme not found","@err.theme_builtin":"Built-in themes cannot be edited: duplicate one to make your own",
+  "@db.read":"Database {0} unreadable: {1}","@db.write":"Cannot write {0}: {1}"
+}};
+const ENC_LABEL = {
+  hevc_nvenc:["NVIDIA NVENC (H.265)","NVIDIA NVENC (H.265)"], hevc_qsv:["Intel Quick Sync (H.265)","Intel Quick Sync (H.265)"],
+  hevc_vaapi:["VA-API AMD/Intel (H.265)","VA-API AMD/Intel (H.265)"], libx265:["x265 logiciel (H.265)","x265 software (H.265)"],
+  av1_nvenc:["NVIDIA NVENC (AV1, RTX 40+)","NVIDIA NVENC (AV1, RTX 40+)"], av1_qsv:["Intel Quick Sync (AV1, Arc)","Intel Quick Sync (AV1, Arc)"],
+  av1_vaapi:["VA-API AMD/Intel (AV1)","VA-API AMD/Intel (AV1)"], libsvtav1:["SVT-AV1 logiciel","SVT-AV1 software"],
+  "libaom-av1":["libaom logiciel (AV1, lent)","libaom software (AV1, slow)"], libavm:["AVM (AV2, expérimental)","AVM (AV2, experimental)"],
+  libavm_av2:["AVM (AV2, expérimental)","AVM (AV2, experimental)"], av2:["AV2 (expérimental)","AV2 (experimental)"] };
+function cookie(name){ const m=document.cookie.match(new RegExp("(?:^|;\\s*)"+name+"=([^;]+)")); return m? decodeURIComponent(m[1]) : ""; }
+let LANG = cookie("aeroflow_lang") || ((navigator.language||"fr").toLowerCase().startsWith("fr")? "fr" : "en");
+function t(key, ...args){ let s=(I18N[LANG]&&I18N[LANG][key]) ?? I18N.fr[key] ?? key; args.forEach((a,i)=>{ s=s.split(`{${i}}`).join(a); }); return s; }
+/* Server messages come as "@key|arg|arg"; anything else is shown as is. */
+function msg(text){
+  if (typeof text!=="string" || !text.startsWith("@")) return text ?? "";
+  const [key,...args]=text.split("|");
+  if (key==="@ack.jobs_added"){ const [n,kind,enc,light,dv]=args; let s=t(key,n);
+    s+= kind==="gpu"? t("@ack.on_gpu",encLabel(enc)) : kind==="cpu"? t("@ack.on_cpu",encLabel(enc)) : t("@ack.on_none");
+    const skip=[]; if(+light) skip.push(t("conv.skip_light",light)); if(+dv) skip.push(t("conv.skip_dv",dv));
+    if (skip.length) s+=t("@ack.skipped", skip.join(", ")); return s; }
+  if (key==="@job.no_space") return t(key, fmtSize(+args[0]), fmtSize(+args[1]));
+  return t(key, ...args);
+}
+function encLabel(name, fallback){ const l=ENC_LABEL[name]; return l? l[LANG==="en"?1:0] : (fallback||name||""); }
+function applyI18n(){
+  document.documentElement.lang = LANG;
+  document.querySelectorAll("[data-i18n]").forEach(el=>{ el.textContent=t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-html]").forEach(el=>{ el.innerHTML=t(el.dataset.i18nHtml); });
+  document.querySelectorAll("[data-i18n-ph]").forEach(el=>{ el.placeholder=t(el.dataset.i18nPh); });
+  $("tagline").innerHTML=t("tagline"); $("alpha").innerHTML=t("alpha");
+  $("langbtn").innerHTML = LANG==="fr"? "<b>FR</b> · EN" : "FR · <b>EN</b>";
+}
+function setLang(l){ LANG=l; document.cookie=`aeroflow_lang=${l}; path=/; max-age=31536000; SameSite=Lax`;
+  applyI18n(); renderInfo(); renderLibs(); renderLib(); renderQ(); if(state.lastJobs) renderJobs(state.lastJobs); renderThemeMenu(); if(sx.data) renderStats(); }
+
+/* ===================== state & helpers ===================== */
 const state = { videos: [], jobs: [], info: null, selected: new Set(), codec: "hevc", preset: "balanced", filter: "todo",
-  sort: { key: "size", dir: -1 }, scanning: false, libStamp: "", libraries: [], lib: "all", browse: null };
+  sort: { key: "size", dir: -1 }, scanning: false, libStamp: "", libraries: [], lib: "all", browse: null, lastJobs: null };
 const QDEF = { hevc: 23, av1: 30, av2: 30 };
 const CODEC = { hevc: "H.265", av1: "AV1", av2: "AV2" };
-
-function fmtSize(b){ if(!b) return "0 o"; const u=["o","Ko","Mo","Go","To"]; let i=0, n=b; while(n>=1024&&i<u.length-1){n/=1024;i++} return (n>=100||i===0?n.toFixed(0):n.toFixed(1)).replace(".",",")+" "+u[i]; }
+function fmtSize(b){ if(!b) return LANG==="en"?"0 B":"0 o"; const u=LANG==="en"?["B","KB","MB","GB","TB"]:["o","Ko","Mo","Go","To"]; let i=0, n=b; while(n>=1024&&i<u.length-1){n/=1024;i++}
+  const s=(n>=100||i===0?n.toFixed(0):n.toFixed(1)); return (LANG==="en"? s : s.replace(".",","))+" "+u[i]; }
+function num(x){ return LANG==="en"? String(x) : String(x).replace(".",","); }
 function fmtDur(s){ if(!s) return "—"; s=Math.round(s); if(s<60) return `${s} s`; const h=Math.floor(s/3600), m=Math.floor(s%3600/60); return h? `${h} h ${String(m).padStart(2,"0")}` : `${m} min`; }
-function fmtRate(b){ return b? (b/1e6).toFixed(1).replace(".",",")+" Mb/s" : "—"; }
+function fmtRate(b){ return b? num((b/1e6).toFixed(1))+" Mb/s" : "—"; }
 function fmtEta(s){ if(!isFinite(s)||s<=0) return ""; s=Math.round(s); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return h? `${h}h${String(m).padStart(2,"0")}` : m? `${m} min ${String(x).padStart(2,"0")}` : `${x} s`; }
 function resLabel(v){ const h=v.height; if(!h) return "—"; return h>=2000?"4K":h>=1400?"1440p":h>=1000?"1080p":h>=700?"720p":h>=560?"576p":h+"p"; }
 function fam(c){ c=(c||"").toLowerCase(); if(c==="hevc"||c==="h265") return "hevc"; if(c==="av1") return "av1"; if(c==="h264") return "h264"; if(!c||c==="?") return "unknown"; return "other"; }
 function codecName(c){ const f=fam(c); return f==="hevc"?"H.265":f==="av1"?"AV1":f==="h264"?"H.264":f==="unknown"?"?":(c||"?").toUpperCase(); }
-function tag(c){ const f=fam(c); const cls=(f==="hevc"||f==="av1")?"new":f==="unknown"?"unk":"old"; return `<span class="tag ${cls}">${esc(codecName(c))}</span>`; }
-function isTodo(v){ const f=fam(v.codec); return f==="h264"||f==="other"; }
-function estRatio(src, t){ const f=fam(src);
-  if (f==="av1") return t==="av2"?0.25:0;
-  if (f==="hevc") return t==="av1"?0.2:t==="av2"?0.35:0;
+const HDR_LABEL = { hdr10:"HDR10", hlg:"HLG", dv:"Dolby Vision" };
+function tag(v){ const f=fam(v.codec); const cls=(f==="hevc"||f==="av1")?"new":f==="unknown"?"unk":"old";
+  return `<span class="tag ${cls}">${esc(codecName(v.codec))}</span>` + (v.hdr? ` <span class="tag hdr ${v.hdr==="dv"?"dv":""}">${HDR_LABEL[v.hdr]||esc(v.hdr)}</span>` : ""); }
+/* same thresholds as the server (model.blood: light_limit) */
+function lightLimit(h){ return h>=2000? 8e6 : h>=1400? 5e6 : h>=1000? 3e6 : h>=700? 1.5e6 : 8e5; }
+const isLight = (v)=> v.bitrate>0 && v.height>0 && v.bitrate<lightLimit(v.height);
+function isOld(v){ const f=fam(v.codec); return f==="h264"||f==="other"; }
+const isTodo = (v)=> isOld(v) && !isLight(v);
+function estRatio(src, target){ const f=fam(src);
+  if (f==="av1") return target==="av2"?0.25:0;
+  if (f==="hevc") return target==="av1"?0.2:target==="av2"?0.35:0;
   if (f==="unknown") return 0;
-  return t==="hevc"?0.45:t==="av1"?0.55:0.62; }
-const est = (v) => Math.round(v.size*estRatio(v.codec, state.codec));
-function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),3200); }
+  return target==="hevc"?0.45:target==="av1"?0.55:0.62; }
+const est = (v) => isLight(v)? 0 : Math.round(v.size*estRatio(v.codec, state.codec));
+function toast(m){ const el=$("toast"); el.textContent=msg(m); el.classList.add("show"); clearTimeout(el._h); el._h=setTimeout(()=>el.classList.remove("show"),3600); }
 async function api(path, opts){
   const r = await fetch(path, Object.assign({headers:{"Content-Type":"application/json"}}, opts||{}));
   const txt = await r.text(); let j=null; try{ j=JSON.parse(txt) }catch(e){}
-  if(!r.ok) throw new Error((j&&(j.message||j.detail||j.title))||txt||r.statusText);
+  if(!r.ok) throw new Error(msg((j&&(j.message||j.detail||j.title))||txt||r.statusText));
   return j;
 }
 function setTabs(id, attr, val){ document.querySelectorAll(`#${id} .tab`).forEach(b=>b.classList.toggle("on", b.dataset[attr]===val)); }
 
-/* ---------- which hardware will encode ---------- */
+/* ===================== hardware ===================== */
 function gpuName(kind){ const i=state.info||{};
-  if (kind==="nvidia") return i.gpu_nvidia_name || "GPU NVIDIA";
-  if (kind==="intel"||kind==="vaapi") return i.gpu_dri_name || "GPU Intel / AMD";
-  return "processeur"; }
+  if (kind==="nvidia") return i.gpu_nvidia_name || t("hw.gpu_nv");
+  if (kind==="intel"||kind==="vaapi") return i.gpu_dri_name || t("hw.gpu_dri");
+  return t("hw.cpu"); }
 function planned(codec, wanted){ const i=state.info; if(!i) return null;
   const list=i.encoders.filter(e=>e.codec===codec && e.available);
   if (wanted && wanted!=="auto"){ const w=list.find(e=>e.name===wanted); if (w) return w; }
   return list[0] || null; }
 const hasGpuDevice = ()=> !!(state.info && (state.info.gpu_nvidia || state.info.gpu_dri));
 const gpuEncoderFor = (codec)=> !!(state.info && state.info.encoders.some(e=>e.codec===codec && e.available && e.kind!=="cpu"));
-/* Why a codec falls back to the CPU although a GPU is in the container. */
-function whyNoGpu(codec){ const i=state.info, nv=i.gpu_nvidia_name||"votre GPU NVIDIA", dri=i.gpu_dri_name||"votre GPU Intel / AMD";
-  const listedGpu = i.encoders.some(e=>e.codec===codec && e.kind!=="cpu" && ((e.kind==="nvidia"&&i.gpu_nvidia)||(e.kind!=="nvidia"&&i.gpu_dri)));
-  if (codec==="av2") return "Aucun GPU n'encode l'AV2 pour l'instant.";
-  if (codec==="av1"){
-    if (i.gpu_nvidia) return `${nv} ne sait pas encoder l'AV1 : il faut une GeForce RTX 40xx ou plus récente.`;
-    return `${dri} ne sait pas encoder l'AV1 (il faut une Intel Arc / Core Ultra ou une AMD Radeon RX 7000).`;
-  }
-  if (codec==="hevc"){
-    if (!listedGpu) return "Ce ffmpeg n'a pas d'encodeur H.265 pour ce GPU.";
-    return `L'essai d'encodage H.265 sur ${i.gpu_nvidia? nv : dri} a échoué : vérifiez le pilote et l'accès du conteneur au GPU (NVIDIA Container Toolkit ou /dev/dri).`;
-  }
-  return "";
-}
+function whyNoGpu(codec){ const i=state.info, nv=i.gpu_nvidia_name||t("hw.your_nv"), dri=i.gpu_dri_name||t("hw.your_dri");
+  const listedGpu=i.encoders.some(e=>e.codec===codec && e.kind!=="cpu" && ((e.kind==="nvidia"&&i.gpu_nvidia)||(e.kind!=="nvidia"&&i.gpu_dri)));
+  if (codec==="av2") return t("why.av2");
+  if (codec==="av1") return i.gpu_nvidia? t("why.av1_nv",nv) : t("why.av1_dri",dri);
+  if (codec==="hevc") return listedGpu? t("why.hevc_fail", i.gpu_nvidia? nv : dri) : t("why.hevc_none");
+  return ""; }
 function renderHw(){
-  const i=state.info, box=$("hwinfo"); if(!i) return;
+  const i=state.info, box=$("hwinfo"); if(!i){ box.className="hwinfo"; box.textContent=t("hw.detecting"); return; }
   document.querySelectorAll("[data-hw]").forEach(s=>{ const e=planned(s.dataset.hw,"auto");
-    s.textContent = !i.encoders_ready? "" : e? (e.kind==="cpu"?"CPU":"GPU") : ""; s.className = "hw "+(e? (e.kind==="cpu"?"cpu":"gpu") : ""); s.hidden = !i.encoders_ready || !e; });
-  if (!i.encoders_ready){ box.className="hwinfo"; box.textContent="Détection du matériel…"; return; }
+    s.textContent = e? (e.kind==="cpu"?"CPU":"GPU") : ""; s.className="hw "+(e?(e.kind==="cpu"?"cpu":"gpu"):""); s.hidden=!i.encoders_ready||!e; });
+  if (!i.encoders_ready){ box.className="hwinfo"; box.textContent=t("hw.testing"); return; }
   const e=planned(state.codec, $("encoder").value), name=CODEC[state.codec];
-  if (!e){ box.className="hwinfo warn"; box.textContent=`Aucun encodeur ${name} disponible dans ce conteneur.`; return; }
-  if (e.kind!=="cpu"){ box.className="hwinfo gpu"; box.innerHTML=`Encodé sur le <b>GPU</b> : ${esc(gpuName(e.kind))} — ${esc(e.label)}.`; return; }
+  if (!e){ box.className="hwinfo warn"; box.textContent=t("hw.none", name); return; }
+  const lab=esc(encLabel(e.name, e.label));
+  if (e.kind!=="cpu"){ box.className="hwinfo gpu"; box.innerHTML=t("hw.gpu", esc(gpuName(e.kind)), lab); return; }
   if (hasGpuDevice() && !gpuEncoderFor(state.codec)){
-    const alt = ["hevc","av1"].find(c=>c!==state.codec && gpuEncoderFor(c));
+    const alt=["hevc","av1"].find(c=>c!==state.codec && gpuEncoderFor(c));
     box.className="hwinfo warn";
-    box.innerHTML=`${state.codec==="hevc"?"Le H.265":"L'"+name} sera encodé par le <b>processeur</b> (${esc(e.label)}). ${esc(whyNoGpu(state.codec))} Comptez nettement plus long qu'un encodage GPU.`+
-      (alt? ` Pour rester sur le GPU, choisissez <b>${CODEC[alt]}</b>.` : "");
-    return;
-  }
-  if (hasGpuDevice()){ box.className="hwinfo"; box.innerHTML=`Encodé par le <b>processeur</b> (${esc(e.label)}), choisi manuellement : le GPU ${esc(gpuName(planned(state.codec,"auto")?.kind||"nvidia"))} est disponible.`; return; }
-  box.className="hwinfo"; box.innerHTML=`Encodé par le <b>processeur</b> (${esc(e.label)}) : aucun GPU n'est visible dans le conteneur.`;
+    box.innerHTML=t("hw.cpu_warn", state.codec==="hevc"? t("hw.the_hevc") : t("hw.the_x",name), lab, esc(whyNoGpu(state.codec))) + (alt? t("hw.alt", CODEC[alt]) : "");
+    return; }
+  if (hasGpuDevice()){ box.className="hwinfo"; box.innerHTML=t("hw.cpu_manual", lab, esc(gpuName(planned(state.codec,"auto")?.kind||"nvidia"))); return; }
+  box.className="hwinfo"; box.innerHTML=t("hw.cpu_nogpu", lab);
 }
 
-/* ---------- info ---------- */
+/* ===================== info ===================== */
 function renderInfo(){
-  const i=state.info; if(!i) return;
+  const i=state.info; if(!i) { renderHw(); return; }
   const ok=i.encoders.filter(e=>e.available), any=(k)=>ok.some(e=>e.kind===k);
   const chip=(name,k,title)=>`<span class="chip ${any(k)?"on":"off"}" title="${esc(title)}">${name}</span>`;
-  $("status").innerHTML = (i.encoders_ready? "" : `<span class="chip wait">Test des encodeurs…</span>`) +
-    chip("NVIDIA","nvidia", i.gpu_nvidia?"GPU NVIDIA visible":"Aucun GPU NVIDIA") + chip("Intel QSV","intel","Intel Quick Sync") +
-    chip("VA-API","vaapi", i.gpu_dri?"/dev/dri présent":"/dev/dri absent") + chip("CPU","cpu","Encodeurs logiciels") +
-    (i.db_error? `<span class="chip err" title="${esc(i.db_error)}">Base SQLite</span>` : `<span class="chip on" title="${esc(i.database)} (bsqlite)">Base SQLite</span>`);
-  $("foot").textContent = `AeroFlow ${i.version} · serveur écrit en Blood · ${i.ffmpeg_version||""}`;
-  $("dbline").textContent = i.db_error ? "base SQLite : erreur" : `${i.database} · bsqlite`;
+  const db = i.db_error? `<span class="chip err" title="${esc(msg(i.db_error))}">${t("chip.db")}</span>` : `<span class="chip on" title="${esc(i.database)} (bsqlite)">${t("chip.db")}</span>`;
+  $("status").innerHTML = (i.encoders_ready? "" : `<span class="chip wait">${t("hw.testing")}</span>`) +
+    chip("NVIDIA","nvidia", i.gpu_nvidia? (i.gpu_nvidia_name||t("chip.nv_on")) : t("chip.nv_off")) + chip("Intel QSV","intel",t("chip.qsv")) +
+    chip("VA-API","vaapi", i.gpu_dri? (i.gpu_dri_name||t("chip.dri_on")) : t("chip.dri_off")) + chip("CPU","cpu",t("chip.cpu")) + db;
+  $("foot").textContent = `AeroFlow ${i.version} · Blood · ${i.ffmpeg_version||""}`;
+  $("dbline").textContent = i.db_error ? msg(i.db_error) : `${i.database} · bsqlite`;
+  $("hwdec").disabled = !hasGpuDevice();
   document.querySelectorAll("#codectabs .tab").forEach(b=>{
     const has = !i.encoders_ready || i.encoders.some(e=>e.codec===b.dataset.c && e.available);
-    b.disabled = !has; b.title = has? "" : (b.dataset.c==="av2"? "Aucun encodeur AV2 dans ce ffmpeg" : "Aucun encodeur disponible");
+    b.disabled=!has; b.title = has? "" : (b.dataset.c==="av2"? t("why.av2") : t("hw.none", CODEC[b.dataset.c]));
   });
   if (i.encoders_ready && !i.encoders.some(e=>e.codec===state.codec && e.available)) {
-    const first=["hevc","av1","av2"].find(c=>i.encoders.some(e=>e.codec===c && e.available)); if(first) setCodec(first);
+    const first=["hevc","av1","av2"].find(c=>i.encoders.some(e=>e.codec===c && e.available)); if(first){ setCodec(first); return; }
   }
   renderEncoders();
 }
 function renderEncoders(){
   const i=state.info, sel=$("encoder"), prev=sel.value;
   const list = i? i.encoders.filter(e=>e.codec===state.codec && e.available) : [];
-  const lab=(e)=>`${e.kind==="cpu"?"CPU":"GPU"} · ${e.label}`;
-  sel.innerHTML = `<option value="auto">Automatique${list[0]?` — ${esc(lab(list[0]))}`:""}</option>` + list.map(e=>`<option value="${esc(e.name)}">${esc(lab(e))}</option>`).join("");
+  const lab=(e)=>`${e.kind==="cpu"?"CPU":"GPU"} · ${encLabel(e.name, e.label)}`;
+  sel.innerHTML = `<option value="auto">${t("conv.auto")}${list[0]?` — ${esc(lab(list[0]))}`:""}</option>` + list.map(e=>`<option value="${esc(e.name)}">${esc(lab(e))}</option>`).join("");
   if ([...sel.options].some(o=>o.value===prev)) sel.value=prev;
-  $("codechint").textContent = { hevc:"lu partout, ~45 % plus léger que le H.264", av1:"~20 % de mieux que le H.265, lecteur récent requis", av2:"expérimental, très lent" }[state.codec];
+  $("codechint").textContent = t("hint."+state.codec);
   renderHw(); updateSel();
 }
 function setCodec(c){ state.codec=c; setTabs("codectabs","c",c); $("quality").value=QDEF[c]; renderQ(); renderEncoders(); renderLib(); }
 function renderQ(){ const q=+$("quality").value, d=QDEF[state.codec];
-  $("qval").textContent = `${q} · ${q<=d-4?"très haute": q<=d-1?"haute": q<=d+2?"identique à l'œil": q<=d+6?"bonne":"économique"}`; }
+  $("qval").textContent = `${q} · ${t(q<=d-4?"q.vhigh": q<=d-1?"q.high": q<=d+2?"q.same": q<=d+6?"q.good":"q.eco")}`; }
 
-/* ---------- videos ---------- */
+/* ===================== videos ===================== */
 function matches(x, f){ const c=fam(x.codec);
-  if (f==="todo") return isTodo(x); if (f==="all") return true; if (f==="other") return c==="other"||c==="unknown"; return c===f; }
+  if (f==="todo") return isTodo(x); if (f==="all") return true; if (f==="light") return isLight(x)&&isOld(x); if (f==="hdr") return !!x.hdr;
+  if (f==="other") return c==="other"||c==="unknown"; return c===f; }
 function filtered(){
   const q=$("q").value.trim().toLowerCase(), min=+$("fsize").value*1e6;
   const v = state.videos.filter(x=> (state.lib==="all" || x.library===+state.lib) && (!q || x.rel.toLowerCase().includes(q)) && x.size>=min && matches(x, state.filter));
@@ -534,93 +748,119 @@ function renderLib(){
   const all=state.videos, list=filtered(), max=Math.max(1,...list.map(v=>v.size));
   $("libcount").textContent = list.length===all.length? all.length : `${list.length} / ${all.length}`;
   $("rows").innerHTML = list.slice(0,3000).map(v=>{
-    const e=est(v), sel=state.selected.has(v.path);
+    const e=est(v), sel=state.selected.has(v.path), light=isLight(v)&&isOld(v);
+    const gain = light? `<span class="tag light" title="${esc(t("vids.light_t", fmtRate(v.bitrate), fmtRate(lightLimit(v.height))))}">${t("vids.light")}</span>`
+               : e? `<span class="save">−${fmtSize(e)}</span>` : `<span class="dim">—</span>`;
     return `<tr class="${sel?"sel":""}" data-p="${esc(v.path)}">
-      <td><input type="checkbox" ${sel?"checked":""} aria-label="Sélectionner"></td>
+      <td><input type="checkbox" ${sel?"checked":""} aria-label="✓"></td>
       <td class="name"><div class="n" title="${esc(v.name)}">${esc(v.name)}</div><div class="p" title="${esc(v.rel)}">${esc(v.rel)}</div></td>
-      <td>${tag(v.codec)}</td>
+      <td>${tag(v)}</td>
       <td class="hide-sm dim">${resLabel(v)}</td>
       <td class="hide-sm dim">${fmtDur(v.duration_s)}</td>
       <td class="hide-sm r dim">${fmtRate(v.bitrate)}</td>
       <td class="r">${fmtSize(v.size)}<div class="sizebar"><i style="width:${(v.size/max*100).toFixed(1)}%"></i></div></td>
-      <td class="r">${e? `<span class="save">−${fmtSize(e)}</span>` : `<span class="dim">—</span>`}</td></tr>`;
+      <td class="r">${gain}</td></tr>`;
   }).join("");
   $("empty").hidden = list.length>0;
-  $("emptymsg").textContent = state.scanning? "Analyse en cours…" : !state.libraries.length? "Aucune bibliothèque : ajoutez votre dossier films ou séries ci-dessus." : all.length? "Aucune vidéo pour ce filtre." : "Aucune vidéo dans les bibliothèques actives.";
+  $("emptymsg").textContent = state.scanning? t("vids.scanning") : !state.libraries.length? t("vids.no_lib") : all.length? t("vids.none_filter") : t("vids.none");
   document.querySelectorAll(".vids thead th[data-sort]").forEach(th=>{
     th.classList.toggle("sorted", th.dataset.sort===state.sort.key);
-    th.textContent = th.textContent.replace(/ [↓↑]$/,"") + (th.dataset.sort===state.sort.key? (state.sort.dir<0?" ↓":" ↑"):"");
+    th.textContent = t(th.dataset.i18n) + (th.dataset.sort===state.sort.key? (state.sort.dir<0?" ↓":" ↑"):"");
   });
   document.querySelectorAll("#ftabs .n").forEach(n=>{ n.textContent = all.filter(x=>matches(x,n.dataset.c)).length; });
   const total=all.reduce((a,v)=>a+v.size,0), todo=all.filter(isTodo);
   $("s-total").textContent = fmtSize(total);
-  $("s-count").textContent = `${all.length} vidéo${all.length>1?"s":""}`;
+  $("s-count").textContent = t("kpi.videos", all.length);
   $("s-old").textContent = fmtSize(todo.reduce((a,v)=>a+v.size,0));
-  $("s-oldcount").textContent = `${todo.length} en H.264 / anciens codecs`;
+  $("s-oldcount").textContent = t("kpi.todo_s", todo.length);
   $("s-est").textContent = "−"+fmtSize(all.reduce((a,v)=>a+est(v),0));
-  $("s-estcodec").textContent = `si tout passe en ${CODEC[state.codec]}`;
+  $("s-estcodec").textContent = t("kpi.est_s", CODEC[state.codec]);
   const allSel = list.length>0 && list.every(v=>state.selected.has(v.path));
-  $("selall").textContent = allSel? "Tout désélectionner" : "Tout sélectionner";
+  $("selall").textContent = t(allSel? "vids.unsel_all" : "vids.sel_all");
   updateSel();
 }
 function updateSel(){
   const vids=state.videos.filter(v=>state.selected.has(v.path));
-  const size=vids.reduce((a,v)=>a+v.size,0), gain=vids.reduce((a,v)=>a+est(v),0);
+  const light = $("skiplight").checked? vids.filter(v=>isLight(v)).length : 0;
+  const dv = !$("allowdv").checked? vids.filter(v=>v.hdr==="dv" && !($("skiplight").checked && isLight(v))).length : 0;
+  const kept = vids.filter(v=>!($("skiplight").checked && isLight(v)) && !(!$("allowdv").checked && v.hdr==="dv"));
+  const size=kept.reduce((a,v)=>a+v.size,0), gain=kept.reduce((a,v)=>a+est(v),0), hdr=kept.filter(v=>v.hdr==="hdr10"||v.hdr==="hlg"||v.hdr==="dv").length;
   const ready = state.info && state.info.encoders_ready && state.info.encoders.some(e=>e.codec===state.codec&&e.available);
-  $("go").disabled = !vids.length || !ready;
-  const pe = state.info && state.info.encoders_ready ? planned(state.codec, $("encoder").value) : null;
-  const on = pe? (pe.kind==="cpu"? " (CPU)" : " (GPU)") : "";
-  $("go").textContent = vids.length? `Convertir ${vids.length} vidéo${vids.length>1?"s":""} en ${CODEC[state.codec]}${on}` : "Convertir";
-  $("selinfo").innerHTML = vids.length
-    ? `<b>${vids.length}</b> vidéo${vids.length>1?"s":""} · <b>${fmtSize(size)}</b> · gain estimé <span class="save">−${fmtSize(gain)}</span>`
-    : `Sélectionnez des vidéos dans la liste.`;
+  const pe = ready? planned(state.codec, $("encoder").value) : null, on = pe? (pe.kind==="cpu"?" (CPU)":" (GPU)") : "";
+  $("go").disabled = !kept.length || !ready;
+  $("go").textContent = kept.length? t("conv.go_n", kept.length, CODEC[state.codec], on) : t("conv.go");
+  let html = vids.length? t("conv.sel", kept.length, fmtSize(size), fmtSize(gain)) : t("conv.sel_none");
+  const skip=[]; if(light) skip.push(t("conv.skip_light",light)); if(dv) skip.push(t("conv.skip_dv",dv));
+  if (skip.length) html += t("conv.sel_skip", light+dv, skip.join(", "));
+  if (hdr) html += t("conv.with_hdr", hdr);
+  $("selinfo").innerHTML = html;
 }
 
-/* ---------- queue ---------- */
-const ST = {queued:"En attente", running:"En cours", done:"Terminé", skipped:"Ignoré", failed:"Échec", cancelled:"Annulé"};
+/* ===================== queue ===================== */
 function renderJobs(view){
-  state.jobs=view.jobs; const s=view.stats;
+  state.lastJobs=view; state.jobs=view.jobs; const s=view.stats;
   $("jobcount").textContent = view.jobs.length;
   $("s-saved").textContent = fmtSize(s.saved_bytes);
-  $("s-done").textContent = `${s.done} conversion${s.done>1?"s":""}`;
+  $("s-done").textContent = t("kpi.done_s", s.done);
   $("s-queue").textContent = s.queued + s.running;
-  $("s-running").textContent = s.running? "1 en cours d'encodage" : s.queued? "en attente" : "aucune en cours";
+  $("s-running").textContent = t(s.running? "kpi.running" : s.queued? "kpi.waiting" : "kpi.idle");
   const order={running:0, queued:1, failed:2, done:3, skipped:3, cancelled:4};
   const jobs=[...view.jobs].sort((a,b)=>(order[a.status]-order[b.status]) || (a.status==="queued"? a.id-b.id : b.id-a.id));
-  if(!jobs.length){ $("jobs").innerHTML = `<div class="empty">Rien en cours. La file est vide.</div>`; return; }
+  if(!jobs.length){ $("jobs").innerHTML = `<div class="empty">${t("queue.empty")}</div>`; return; }
   $("jobs").innerHTML = jobs.map(j=>{
     const pct=Math.max(0,Math.min(100,j.progress||0));
     const eta = j.status==="running" && pct>1 ? fmtEta(j.elapsed_s*(100-pct)/pct) : "";
-    const gain = j.out_size && j.in_size ? Math.round((1-j.out_size/j.in_size)*100) : 0;
-    const enc = state.info?.encoders.find(e=>e.name===j.encoder)?.label || j.encoder || "";
-    const act = j.status==="running"||j.status==="queued" ? `<button class="btn danger small" data-cancel="${j.id}">Annuler</button>`
-              : (j.status==="failed"||j.status==="cancelled") ? `<button class="btn ghost small" data-retry="${j.id}">Réessayer</button>` : "";
+    const gain = j.status==="done" && j.out_size && j.in_size ? Math.round((1-j.out_size/j.in_size)*100) : 0;
+    const e = state.info?.encoders.find(x=>x.name===j.encoder);
+    const kindTag = e? `<span class="hw ${e.kind==="cpu"?"cpu":"gpu"}">${e.kind==="cpu"?"CPU":"GPU"}</span>` : "";
+    const acts=[];
+    if (j.status==="running"||j.status==="queued") acts.push(`<button class="btn danger small" data-cancel="${j.id}">${t("job.cancel")}</button>`);
+    if (j.status==="failed"||j.status==="cancelled") acts.push(`<button class="btn ghost small" data-retry="${j.id}">${t("job.retry")}</button>`);
+    if (j.status!=="queued") acts.push(`<button class="btn ghost small" data-log="${j.id}">${t("job.log")}</button>`);
     const bar = j.status==="running"||j.status==="queued" ? `<div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>`
               : j.status==="done" ? `<div class="bar done"><i style="width:${Math.max(2,100-gain)}%"></i></div>` : "";
+    const message = j.status==="running" && j.message==="@job.running" ? encLabel(j.encoder) : msg(j.message);
     return `<div class="job s-${j.status}">
-      <div class="job-head"><span class="job-id">#${j.id}</span><span class="job-title" title="${esc(j.path)}">${esc(j.name)}</span><span class="st st-${j.status}">${ST[j.status]||j.status}</span></div>
+      <div class="job-head"><span class="job-id">#${j.id}</span><span class="job-title" title="${esc(j.path)}">${esc(j.name)}</span><span class="st st-${j.status}">${t("status."+j.status)}</span></div>
       ${bar}
       <div class="job-meta">
-        <span>${CODEC[j.codec]||j.codec} · q${j.quality}${(()=>{ const e=state.info?.encoders.find(x=>x.name===j.encoder); return e? `<span class="hw ${e.kind==="cpu"?"cpu":"gpu"}">${e.kind==="cpu"?"CPU":"GPU"}</span>` : ""; })()}</span>
-        ${j.status==="running"? `<span class="hi">${pct.toFixed(1).replace(".",",")} %</span>${j.speed?`<span>${esc(j.speed)}</span>`:""}${eta?`<span>reste ~${eta}</span>`:""}`:""}
+        <span>${CODEC[j.codec]||j.codec} · q${j.quality}${kindTag}</span>
+        ${j.status==="running"? `<span class="hi">${num(pct.toFixed(1))} %</span>${j.speed?`<span>${esc(j.speed)}</span>`:""}${eta?`<span>${t("job.left",eta)}</span>`:""}`:""}
         <span>${fmtSize(j.in_size)}${j.out_size? ` → <span class="hi">${fmtSize(j.out_size)}</span>`:""}</span>
         ${j.status==="done"? `<span class="save">−${gain} %</span>`:""}
         ${j.elapsed_s && j.status!=="running"? `<span>${fmtEta(j.elapsed_s)}</span>`:""}
       </div>
-      <div class="job-msg">${esc(j.status==="running"? enc : j.message)}</div>
-      ${act? `<div class="job-acts">${act}</div>`:""}
+      <div class="job-msg">${esc(message)}</div>
+      ${acts.length? `<div class="job-acts">${acts.join("")}</div>`:""}
     </div>`;
   }).join("");
 }
 
-/* ---------- polling ---------- */
+/* ===================== ffmpeg log ===================== */
+const lg = { id:0, timer:null };
+async function showLog(id){
+  lg.id=id; $("logmodal").hidden=false;
+  const j=state.jobs.find(x=>x.id===id); $("log-name").textContent=t("log.title", id, j? j.name : "");
+  await refreshLog(true);
+}
+async function refreshLog(scroll){
+  clearTimeout(lg.timer); if ($("logmodal").hidden) return;
+  try{ const r=await fetch(`/api/jobs/${lg.id}/log`); const txt=await r.text(); const pre=$("log-text");
+    const atEnd = pre.scrollTop+pre.clientHeight >= pre.scrollHeight-30;
+    pre.textContent = txt || t("log.empty"); if (scroll||atEnd) pre.scrollTop=pre.scrollHeight; }catch(e){}
+  const j=state.jobs.find(x=>x.id===lg.id); if (j && j.status==="running") lg.timer=setTimeout(()=>refreshLog(false), 2000);
+}
+$("log-close").addEventListener("click",()=>{ $("logmodal").hidden=true; clearTimeout(lg.timer); });
+$("log-dl").addEventListener("click",()=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([$("log-text").textContent],{type:"text/plain"})); a.download=`aeroflow-job-${lg.id}.log`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); });
+
+/* ===================== polling ===================== */
 let lastDone=-1;
 async function pollInfo(){ try{ state.info=await api("/api/info"); renderInfo(); }catch(e){} setTimeout(pollInfo, state.info&&state.info.encoders_ready?30000:1500); }
 async function pollLib(){
   clearTimeout(state.libTimer);
   try{
     const l=await api("/api/library"); state.scanning=l.scanning; $("scanline").hidden=!l.scanning;
-    if(l.scanning){ $("scanmsg").textContent=l.scan_message||"Analyse…"; $("scanbar").style.width=(l.scan_total? l.scan_done/l.scan_total*100:3)+"%"; }
+    if(l.scanning){ $("scanmsg").textContent=msg(l.scan_message)||t("vids.scanning"); $("scanbar").style.width=(l.scan_total? l.scan_done/l.scan_total*100:3)+"%"; }
     const stamp=l.videos.length+":"+l.videos.reduce((a,v)=>a+v.size,0)+":"+l.scanning+":"+JSON.stringify(l.libraries);
     if(stamp!==state.libStamp){ state.libStamp=stamp; state.videos=l.videos; state.libraries=l.libraries; renderLibs();
       const paths=new Set(l.videos.map(v=>v.path)); for(const p of [...state.selected]) if(!paths.has(p)) state.selected.delete(p);
@@ -631,11 +871,11 @@ async function pollLib(){
 async function pollJobs(){ try{ const v=await api("/api/jobs"); renderJobs(v); if(lastDone>=0&&v.stats.done!==lastDone) state.libStamp=""; lastDone=v.stats.done; }catch(e){} setTimeout(pollJobs,1500); }
 async function pollJobsNow(){ try{ renderJobs(await api("/api/jobs")); }catch(e){} }
 
-/* ---------- events: videos, conversion, queue ---------- */
+/* ===================== events: videos, conversion, queue ===================== */
 $("rows").addEventListener("click",(ev)=>{ const tr=ev.target.closest("tr"); if(!tr) return; const p=tr.dataset.p;
   if(state.selected.has(p)) state.selected.delete(p); else state.selected.add(p);
   tr.classList.toggle("sel",state.selected.has(p)); tr.querySelector("input").checked=state.selected.has(p);
-  const list=filtered(); $("selall").textContent = list.length&&list.every(v=>state.selected.has(v.path))? "Tout désélectionner":"Tout sélectionner"; updateSel(); });
+  const list=filtered(); $("selall").textContent = t(list.length&&list.every(v=>state.selected.has(v.path))? "vids.unsel_all":"vids.sel_all"); updateSel(); });
 $("selall").addEventListener("click",()=>{ const list=filtered(); const all=list.length&&list.every(v=>state.selected.has(v.path));
   for(const v of list){ if(all) state.selected.delete(v.path); else state.selected.add(v.path); } renderLib(); });
 document.querySelectorAll(".vids thead th[data-sort]").forEach(th=>th.addEventListener("click",()=>{ const k=th.dataset.sort;
@@ -643,6 +883,7 @@ document.querySelectorAll(".vids thead th[data-sort]").forEach(th=>th.addEventLi
 $("ftabs").addEventListener("click",(ev)=>{ const b=ev.target.closest(".tab"); if(!b) return; state.filter=b.dataset.f; setTabs("ftabs","f",state.filter); renderLib(); });
 ["q","fsize"].forEach(id=>$(id).addEventListener("input",renderLib));
 $("flib").addEventListener("input",()=>{ state.lib=$("flib").value; renderLib(); });
+["skiplight","allowdv","hwdec"].forEach(id=>$(id).addEventListener("change",updateSel));
 $("codectabs").addEventListener("click",(ev)=>{ const b=ev.target.closest(".tab"); if(b&&!b.disabled) setCodec(b.dataset.c); });
 $("presettabs").addEventListener("click",(ev)=>{ const b=ev.target.closest(".tab"); if(!b) return; state.preset=b.dataset.p; setTabs("presettabs","p",state.preset); });
 $("quality").addEventListener("input",renderQ);
@@ -650,29 +891,30 @@ $("encoder").addEventListener("change",()=>{ renderHw(); updateSel(); });
 $("rescan").addEventListener("click",async()=>{ try{ const r=await api("/api/scan",{method:"POST"}); state.scanning=true; toast(r.message); pollLib(); }catch(e){ toast(e.message) } });
 $("go").addEventListener("click",async()=>{
   const paths=[...state.selected];
-  if($("replace").checked && !confirm(`Remplacer les originaux de ${paths.length} vidéo(s) quand le résultat est plus léger ?`)) return;
-  try{ const r=await api("/api/jobs",{method:"POST",body:JSON.stringify({paths,codec:state.codec,encoder:$("encoder").value,quality:+$("quality").value,preset:state.preset,replace:$("replace").checked})});
-    toast(r.message); state.selected.clear(); renderLib(); pollJobsNow(); }catch(e){ toast("Erreur : "+e.message) }
+  if($("replace").checked && !confirm(t("conv.confirm_replace", paths.length))) return;
+  try{ const r=await api("/api/jobs",{method:"POST",body:JSON.stringify({paths,codec:state.codec,encoder:$("encoder").value,quality:+$("quality").value,preset:state.preset,
+      replace:$("replace").checked, skip_light:$("skiplight").checked, allow_dv:$("allowdv").checked, hwdec:$("hwdec").checked})});
+    toast(r.message); state.selected.clear(); renderLib(); pollJobsNow(); }catch(e){ toast(t("common.error", e.message)) }
 });
-$("jobs").addEventListener("click",async(ev)=>{ const c=ev.target.closest("[data-cancel]"), r=ev.target.closest("[data-retry]");
+$("jobs").addEventListener("click",async(ev)=>{ const c=ev.target.closest("[data-cancel]"), r=ev.target.closest("[data-retry]"), l=ev.target.closest("[data-log]");
+  if (l){ showLog(+l.dataset.log); return; }
   try{ if(c) await api(`/api/jobs/${c.dataset.cancel}/cancel`,{method:"POST"}); if(r) await api(`/api/jobs/${r.dataset.retry}/retry`,{method:"POST"}); pollJobsNow(); }catch(e){ toast(e.message) } });
 $("clear").addEventListener("click",async()=>{ try{ const r=await api("/api/jobs/clear",{method:"POST"}); toast(r.message); pollJobsNow(); }catch(e){ toast(e.message) } });
 
-/* ---------- libraries & folder browser ---------- */
-const KIND = { films:"Films", series:"Séries", autre:"Autre" };
+/* ===================== libraries & folder browser ===================== */
 function renderLibs(){
   $("libscount").textContent = state.libraries.length;
   $("libs").innerHTML = state.libraries.length ? state.libraries.map(l=>{
     const vids=state.videos.filter(v=>v.library===l.id), size=vids.reduce((a,v)=>a+v.size,0);
     return `<div class="lib ${l.enabled?"":"off"}">
-      <div class="lib-head"><b title="${esc(l.name)}">${esc(l.name)}</b><span class="kind k-${esc(l.kind)}">${KIND[l.kind]||esc(l.kind)}</span></div>
+      <div class="lib-head"><b title="${esc(l.name)}">${esc(l.name)}</b><span class="kind k-${esc(l.kind)}">${t("kind."+l.kind)}</span></div>
       <div class="lib-path" title="${esc(l.path)}">${esc(l.path)}</div>
-      <div class="lib-stat">${l.enabled? `${vids.length} vidéo${vids.length>1?"s":""} · ${fmtSize(size)}` : "Désactivée"}</div>
-      <div class="lib-acts"><button class="btn small" data-scan="${esc(l.path)}">Analyser</button><button class="btn ghost small" data-ren="${l.id}">Renommer</button><button class="btn ghost small" data-tog="${l.id}">${l.enabled?"Désactiver":"Activer"}</button><button class="btn danger small" data-del="${l.id}">Retirer</button></div>
+      <div class="lib-stat">${l.enabled? t("libs.stat", vids.length, fmtSize(size)) : t("libs.disabled")}</div>
+      <div class="lib-acts"><button class="btn small" data-scan="${esc(l.path)}">${t("libs.scan")}</button><button class="btn ghost small" data-ren="${l.id}">${t("libs.rename")}</button><button class="btn ghost small" data-tog="${l.id}">${t(l.enabled?"libs.disable":"libs.enable")}</button><button class="btn danger small" data-del="${l.id}">${t("libs.remove")}</button></div>
     </div>`; }).join("")
-    : `<div class="empty" style="grid-column:1/-1">Aucune bibliothèque. Ajoutez votre dossier films ou séries, comme dans Sonarr / Radarr.</div>`;
+    : `<div class="empty" style="grid-column:1/-1">${t("libs.empty")}</div>`;
   const sel=$("flib"), prev=state.lib;
-  sel.innerHTML = `<option value="all">Toutes les bibliothèques</option>` + state.libraries.map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join("");
+  sel.innerHTML = `<option value="all">${t("libs.all")}</option>` + state.libraries.map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join("");
   sel.value = state.libraries.some(l=>String(l.id)===prev)? prev : "all"; state.lib=sel.value;
 }
 async function browseTo(path){
@@ -682,15 +924,15 @@ async function browseTo(path){
   let acc=b.root, parts=[`<button data-go="${esc(b.root)}">${esc(b.root)}</button>`];
   for(const p of rel){ acc = acc==="/"? "/"+p : acc+"/"+p; parts.push(` / <button data-go="${esc(acc)}">${esc(p)}</button>`); }
   $("crumbs").innerHTML = parts.join("");
-  $("dirs").innerHTML = (b.parent? `<button class="up" data-go="${esc(b.parent)}">Dossier parent</button>`:"") +
-    (b.dirs.length? b.dirs.map(d=>`<button data-go="${esc(d.path)}">${esc(d.name)}</button>`).join("") : `<div class="hint" style="padding:8px 10px">Aucun sous-dossier.</div>`);
+  $("dirs").innerHTML = (b.parent? `<button class="up" data-go="${esc(b.parent)}">${t("browse.parent")}</button>`:"") +
+    (b.dirs.length? b.dirs.map(d=>`<button data-go="${esc(d.path)}">${esc(d.name)}</button>`).join("") : `<div class="hint" style="padding:8px 10px">${t("browse.none")}</div>`);
   const leaf=b.path.split("/").filter(Boolean).pop()||"";
   if(!$("libname").dataset.touched) $("libname").value = leaf;
   const guess = /movie|film/i.test(b.path)? "films" : /tv|serie|show/i.test(b.path)? "series" : $("libkind").value;
   if(!$("libkind").dataset.touched) $("libkind").value = guess;
   const inLib = state.libraries.find(l=>l.enabled && (b.path===l.path || b.path.startsWith(l.path+"/")));
   $("libscan").hidden = !inLib; $("libsave").hidden = !!inLib;
-  $("browsehint").innerHTML = (inLib? `Déjà dans « ${esc(inLib.name)} » : vous pouvez analyser ce dossier seul. ` : "") + `Dossier choisi : <b>${esc(b.path)}</b>${b.videos_here? ` · ${b.videos_here} vidéo(s) directement dedans`:""}`;
+  $("browsehint").innerHTML = (inLib? t("browse.in_lib", esc(inLib.name)) : "") + t("browse.chosen", esc(b.path)) + (b.videos_here? t("browse.here", b.videos_here) : "");
 }
 async function scanDir(path){
   try{ const r=await api("/api/scan",{method:"POST",body:JSON.stringify({path})}); toast(r.message); state.scanning=true; pollLib(); }catch(e){ toast(e.message) }
@@ -708,19 +950,19 @@ $("libsave").addEventListener("click",async()=>{
 });
 $("libs").addEventListener("click",async(ev)=>{
   const sc=ev.target.closest("[data-scan]"); if(sc){ scanDir(sc.dataset.scan); return; }
-  const t=ev.target.closest("[data-tog],[data-del],[data-ren]"); if(!t) return;
-  const id=+(t.dataset.tog||t.dataset.del||t.dataset.ren), l=state.libraries.find(x=>x.id===id); if(!l) return;
+  const b=ev.target.closest("[data-tog],[data-del],[data-ren]"); if(!b) return;
+  const id=+(b.dataset.tog||b.dataset.del||b.dataset.ren), l=state.libraries.find(x=>x.id===id); if(!l) return;
   try{
-    if(t.dataset.del){ if(!confirm(`Retirer la bibliothèque « ${l.name} » ? Aucun fichier ne sera supprimé.`)) return;
+    if(b.dataset.del){ if(!confirm(t("libs.confirm_remove", l.name))) return;
       const r=await api(`/api/libraries/${id}`,{method:"DELETE"}); toast(r.message); }
     else { let name=l.name, enabled=l.enabled;
-      if(t.dataset.ren){ const n=prompt("Nouveau nom", l.name); if(!n) return; name=n; } else enabled=!l.enabled;
+      if(b.dataset.ren){ const n=prompt(t("libs.rename_prompt"), l.name); if(!n) return; name=n; } else enabled=!l.enabled;
       await api(`/api/libraries/${id}`,{method:"PUT",body:JSON.stringify({name, kind:l.kind, enabled})}); }
     state.libStamp=""; pollLib();
   }catch(e){ toast(e.message) }
 });
 
-/* ---------- view switch ---------- */
+/* ===================== view switch ===================== */
 function showView(){
   const stats = location.hash === "#stats";
   $("dashview").hidden = stats; $("statsview").hidden = !stats;
@@ -729,28 +971,26 @@ function showView(){
 }
 window.addEventListener("hashchange", showView);
 
-/* ---------- statistics ---------- */
+/* ===================== statistics ===================== */
 const sx = { data:null, open:new Set(), sort:"gain" };
 async function loadStats(){
   try{ sx.data = await api("/api/stats"); renderStats(); }catch(e){ toast(e.message) }
   clearTimeout(sx.t); if (location.hash==="#stats") sx.t=setTimeout(loadStats, 15000);
 }
 const gainOf = (e)=> e.status==="done" && e.in_size>e.out_size ? e.in_size-e.out_size : 0;
-function fmtDate(s){ return s? new Date(s*1000).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit",year:"2-digit"}) : "avant le suivi"; }
-/* library → folders → files; a folder holding a single file collapses into it */
+function fmtDate(s){ return s? new Date(s*1000).toLocaleDateString(LANG==="en"?"en-GB":"fr-FR",{day:"2-digit",month:"2-digit",year:"2-digit"}) : t("st.before_tracking"); }
 function buildTree(){
   const libs=new Map(sx.data.libraries.map(l=>[l.id,l])), roots=new Map();
   const node=(key,label,path)=>({ key, label, path, kids:new Map(), files:[], in:0, out:0, gain:0, n:0 });
   for (const e of sx.data.entries){
     const lib=libs.get(e.library), rk="L"+e.library;
-    if (!roots.has(rk)) roots.set(rk, node(rk, lib? lib.name : "Hors bibliothèque", lib? lib.path : ""));
+    if (!roots.has(rk)) roots.set(rk, node(rk, lib? lib.name : t("st.out_lib"), lib? lib.path : ""));
     let cur=roots.get(rk);
     const parts=e.rel.split("/").filter(Boolean); parts.pop();
     for (const p of parts){ const k=cur.key+"/"+p; if (!cur.kids.has(k)) cur.kids.set(k, node(k, p, cur.path? cur.path+"/"+p : "")); cur=cur.kids.get(k); }
     cur.files.push(e);
   }
-  const sum=(n)=>{ for (const k of n.kids.values()) sum(k);
-    const ks=[...n.kids.values()];
+  const sum=(n)=>{ for (const k of n.kids.values()) sum(k); const ks=[...n.kids.values()];
     n.in = n.files.reduce((a,e)=>a+e.in_size,0) + ks.reduce((a,k)=>a+k.in,0);
     n.out = n.files.reduce((a,e)=>a+(e.status==="done"?e.out_size:e.in_size),0) + ks.reduce((a,k)=>a+k.out,0);
     n.gain = n.files.reduce((a,e)=>a+gainOf(e),0) + ks.reduce((a,k)=>a+k.gain,0);
@@ -759,20 +999,20 @@ function buildTree(){
   return [...roots.values()];
 }
 function sortItems(list, depth=0){
-  if (depth>=2) return list.sort((a,b)=>a.label.localeCompare(b.label,"fr",{numeric:true}));
-  const by={ gain:(a,b)=>b.gain-a.gain, name:(a,b)=>a.label.localeCompare(b.label,"fr",{numeric:true}), pct:(a,b)=>(b.gain/(b.in||1))-(a.gain/(a.in||1)) }[sx.sort];
+  if (depth>=2) return list.sort((a,b)=>a.label.localeCompare(b.label,LANG,{numeric:true}));
+  const by={ gain:(a,b)=>b.gain-a.gain, name:(a,b)=>a.label.localeCompare(b.label,LANG,{numeric:true}), pct:(a,b)=>(b.gain/(b.in||1))-(a.gain/(a.in||1)) }[sx.sort];
   return list.sort(by);
 }
 const pctTxt=(g,i)=> i? Math.round(g/i*100)+" %" : "—";
 function trFolder(k, depth, open, key){
   return `<tr class="tf${depth===0?" root":""}" data-key="${esc(key||k.key)}"><td style="padding-left:${10+depth*20}px"><span class="tw">${open?"▾":"▸"}</span> ${esc(k.label)}
-    ${k.path? `<button class="scan-dir" data-scan="${esc(k.path)}" title="Analyser ce dossier">analyser</button>`:""}</td>
+    ${k.path? `<button class="scan-dir" data-scan="${esc(k.path)}">${t("st.scan")}</button>`:""}</td>
     <td class="r dim">${k.n}</td><td class="r dim">${fmtSize(k.in)}</td><td class="r dim">${fmtSize(k.out)}</td>
     <td class="r save">${k.gain? "−"+fmtSize(k.gain):"—"}</td><td class="r">${pctTxt(k.gain,k.in)}</td><td class="r dim hide-sm"></td></tr>`;
 }
 function trFile(e, label, depth){
   const g=gainOf(e);
-  return `<tr class="tl"><td style="padding-left:${10+depth*20+16}px" title="${esc(e.rel)}">${esc(label)}${e.status==="skipped"?` <span class="dim">(ignoré)</span>`:""}</td>
+  return `<tr class="tl"><td style="padding-left:${10+depth*20+16}px" title="${esc(e.rel)}">${esc(label)}${e.status==="skipped"?` <span class="dim">${t("st.ignored")}</span>`:""}</td>
     <td class="r dim">${CODEC[e.codec]||esc(e.codec)}</td><td class="r dim">${fmtSize(e.in_size)}</td>
     <td class="r dim">${e.status==="done"? fmtSize(e.out_size) : "—"}</td><td class="r save">${g? "−"+fmtSize(g):"—"}</td>
     <td class="r">${pctTxt(g,e.in_size)}</td><td class="r dim hide-sm">${fmtDate(e.finished_at)}</td></tr>`;
@@ -802,12 +1042,12 @@ function renderStats(){
   const roots=sortItems(buildTree().map(r=>({ folder:r, label:r.label, gain:r.gain, in:r.in })));
   const out=[];
   for (const it of roots){ const r=it.folder, key="closed:"+r.key, open=!sx.open.has(key); out.push(trFolder(r,0,open,key)); if (open) rowsOf(r,1,out); }
-  $("treebody").innerHTML = out.join("") || `<tr><td colspan="7" class="empty">Aucune conversion terminée pour l'instant.</td></tr>`;
+  $("treebody").innerHTML = out.join("") || `<tr><td colspan="7" class="empty">${t("st.tree_empty")}</td></tr>`;
 }
 function renderChart(done){
-  const box=$("chart"), W=820, H=240, L=56, R=14, T=14, B=30;
+  const box=$("chart"), W=820, H=240, L=56, R=14, T=14, B=30, GB=LANG==="en"?"GB":"Go";
   const pts=done.map(e=>({ t:e.finished_at||0, g:gainOf(e) })).sort((a,b)=>a.t-b.t);
-  if (!pts.length){ box.innerHTML=`<div class="empty">La courbe apparaîtra après la première conversion.</div>`; return; }
+  if (!pts.length){ box.innerHTML=`<div class="empty">${t("st.chart_empty")}</div>`; return; }
   const known=pts.filter(p=>p.t>0), t1=known.length? known[known.length-1].t : Date.now()/1000;
   let t0=known.length? known[0].t : t1-86400;
   if (pts.some(p=>p.t===0)) t0=Math.min(t0, t1-86400);
@@ -815,18 +1055,18 @@ function renderChart(done){
   let acc=0; const series=[{t:t0, v:0}];
   for (const p of pts){ acc+=p.g; series.push({ t:p.t||t0, v:acc }); }
   const now=Math.max(t1, Date.now()/1000); series.push({ t:now, v:acc });
-  const span=now-t0||1, max=acc||1, x=(t)=>L+(t-t0)/span*(W-L-R), y=(v)=>H-B-v/max*(H-T-B);
+  const span=now-t0||1, max=acc||1, x=(tt)=>L+(tt-t0)/span*(W-L-R), y=(v)=>H-B-v/max*(H-T-B);
   let path=`M${x(series[0].t)},${y(0)}`;
   for (let i=1;i<series.length;i++) path+=` H${x(series[i].t).toFixed(1)} V${y(series[i].v).toFixed(1)}`;
   const gb=max/1073741824, step=[0.1,0.25,0.5,1,2,5,10,20,50,100,200,500,1000,2000].find(s=>gb/s<=5)||5000;
-  let grid=""; for (let v=0; v<=gb+1e-9; v+=step){ const yy=y(v*1073741824); grid+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" class="gl"/><text x="${L-8}" y="${yy+4}" text-anchor="end" class="ax">${(+v.toFixed(2)).toString().replace(".",",")} Go</text>`; }
-  let xl=""; for (let i=0;i<=4;i++){ const t=t0+span*i/4; xl+=`<text x="${x(t)}" y="${H-8}" text-anchor="${i===0?"start":i===4?"end":"middle"}" class="ax">${new Date(t*1000).toLocaleDateString("fr-FR",{day:"2-digit",month:"short"})}</text>`; }
+  let grid=""; for (let v=0; v<=gb+1e-9; v+=step){ const yy=y(v*1073741824); grid+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" class="gl"/><text x="${L-8}" y="${yy+4}" text-anchor="end" class="ax">${num(+v.toFixed(2))} ${GB}</text>`; }
+  let xl=""; for (let i=0;i<=4;i++){ const tt=t0+span*i/4; xl+=`<text x="${x(tt)}" y="${H-8}" text-anchor="${i===0?"start":i===4?"end":"middle"}" class="ax">${new Date(tt*1000).toLocaleDateString(LANG==="en"?"en-GB":"fr-FR",{day:"2-digit",month:"short"})}</text>`; }
   let dots=""; acc=0;
-  for (const p of pts){ acc+=p.g; dots+=`<circle cx="${x(p.t||t0)}" cy="${y(acc)}" r="3" class="dot"><title>${fmtDate(p.t)} · total ${fmtSize(acc)}</title></circle>`; }
-  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Espace gagné cumulé : ${fmtSize(max)}">${grid}${xl}<path d="${path} V${y(0)} Z" class="area"/><path d="${path}" class="line" fill="none"/>${dots}</svg>`;
+  for (const p of pts){ acc+=p.g; dots+=`<circle cx="${x(p.t||t0)}" cy="${y(acc)}" r="3" class="dot"><title>${fmtDate(p.t)} · ${fmtSize(acc)}</title></circle>`; }
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${fmtSize(max)}">${grid}${xl}<path d="${path} V${y(0)} Z" class="area"/><path d="${path}" class="line" fill="none"/>${dots}</svg>`;
 }
 function pieFam(c){ c=(c||"").toLowerCase(); if(c==="h264") return "h264"; if(c==="hevc"||c==="h265") return "hevc"; if(c==="av1") return "av1"; if(c==="av2") return "av2"; if(!c||c==="?") return "unknown"; return "other"; }
-const PIE_LABEL={ h264:"H.264", hevc:"H.265", av1:"AV1", av2:"AV2", other:"Anciens codecs", unknown:"Inconnu", left:"Reste", saved:"Gagné" };
+function pieLabel(k){ return ({h264:"H.264",hevc:"H.265",av1:"AV1",av2:"AV2"})[k] || t("pie."+k); }
 function pieColor(k){ return getComputedStyle(document.documentElement).getPropertyValue("--pie-"+k).trim() || "#888"; }
 function groupShares(list){ const m=new Map();
   for (const s of list||[]){ const f=pieFam(s.codec), g=m.get(f)||{key:f, bytes:0, files:0}; g.bytes+=s.bytes; g.files+=s.files; m.set(f,g); }
@@ -836,18 +1076,18 @@ function drawDonut(id, parts, center, sub){
   if (!total){ box.innerHTML=`<div class="pie-empty">—</div>`; leg.innerHTML=""; return; }
   const R=62, C=2*Math.PI*R; let off=0, segs="";
   for (const p of parts){ if(!p.bytes) continue; const len=p.bytes/total*C;
-    segs+=`<circle r="${R}" cx="80" cy="80" fill="none" stroke="${pieColor(p.key)}" stroke-width="26" stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 80 80)" class="seg"><title>${PIE_LABEL[p.key]||p.key} · ${fmtSize(p.bytes)} · ${Math.round(p.bytes/total*100)} %</title></circle>`;
+    segs+=`<circle r="${R}" cx="80" cy="80" fill="none" stroke="${pieColor(p.key)}" stroke-width="26" stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 80 80)" class="seg"><title>${pieLabel(p.key)} · ${fmtSize(p.bytes)} · ${Math.round(p.bytes/total*100)} %</title></circle>`;
     off+=len; }
   box.innerHTML=`<svg viewBox="0 0 160 160" role="img" aria-label="${esc(center)}"><circle r="${R}" cx="80" cy="80" fill="none" class="pie-track" stroke-width="26"/>${segs}<text x="80" y="78" text-anchor="middle" class="pie-c">${esc(center)}</text><text x="80" y="96" text-anchor="middle" class="pie-s">${esc(sub)}</text></svg>`;
-  leg.innerHTML=parts.filter(p=>p.bytes).map(p=>`<li><i style="background:${pieColor(p.key)}"></i><span>${PIE_LABEL[p.key]||p.key}</span><b>${fmtSize(p.bytes)}</b><em>${Math.round(p.bytes/total*100)} %</em></li>`).join("");
+  leg.innerHTML=parts.filter(p=>p.bytes).map(p=>`<li><i style="background:${pieColor(p.key)}"></i><span>${pieLabel(p.key)}</span><b>${fmtSize(p.bytes)}</b><em>${Math.round(p.bytes/total*100)} %</em></li>`).join("");
 }
 function renderPies(){
   const d=sx.data, before=groupShares(d.codecs_before), now=groupShares(d.codecs_now);
   const tb=before.reduce((a,p)=>a+p.bytes,0), tn=now.reduce((a,p)=>a+p.bytes,0);
-  drawDonut("pie-before", before, fmtSize(tb), `${before.reduce((a,p)=>a+p.files,0)} fichiers`);
-  drawDonut("pie-now", now, fmtSize(tn), tb>tn? `−${fmtSize(tb-tn)}` : "aucun gain");
+  drawDonut("pie-before", before, fmtSize(tb), t("st.pie_files", before.reduce((a,p)=>a+p.files,0)));
+  drawDonut("pie-now", now, fmtSize(tn), tb>tn? `−${fmtSize(tb-tn)}` : t("st.no_gain"));
   const done=d.entries.filter(e=>e.status==="done"), din=done.reduce((a,e)=>a+e.in_size,0), dout=done.reduce((a,e)=>a+e.out_size,0);
-  drawDonut("pie-conv", [{key:"left", bytes:dout}, {key:"saved", bytes:Math.max(0,din-dout)}], din? `−${Math.round((din-dout)/din*100)} %` : "—", `${done.length} convertis`);
+  drawDonut("pie-conv", [{key:"left", bytes:dout}, {key:"saved", bytes:Math.max(0,din-dout)}], din? `−${Math.round((din-dout)/din*100)} %` : "—", t("st.converted", done.length));
 }
 $("treebody").addEventListener("click",(ev)=>{
   const sc=ev.target.closest("[data-scan]"); if(sc){ ev.stopPropagation(); scanDir(sc.dataset.scan); return; }
@@ -858,16 +1098,15 @@ document.querySelectorAll("[data-ssort]").forEach(b=>b.addEventListener("click",
   document.querySelectorAll("[data-ssort]").forEach(x=>x.classList.toggle("on",x===b)); renderStats(); }));
 $("expandall").addEventListener("click",()=>{
   const roots=buildTree(), walk=(n)=>{ sx.open.add(n.key); for(const k of n.kids.values()) walk(k); };
-  const anyClosedInside = roots.some(r=>{ let c=false; const w=(n)=>{ for(const k of n.kids.values()){ if(!sx.open.has(k.key)) c=true; w(k); } }; w(r); return c || sx.open.has("closed:"+r.key); });
+  const anyClosed = roots.some(r=>{ let c=false; const w=(n)=>{ for(const k of n.kids.values()){ if(!sx.open.has(k.key)) c=true; w(k); } }; w(r); return c || sx.open.has("closed:"+r.key); });
   sx.open.clear();
-  if (anyClosedInside){ for(const r of roots) for(const k of r.kids.values()) walk(k); } else { for(const r of roots) sx.open.add("closed:"+r.key); }
+  if (anyClosed){ for(const r of roots) for(const k of r.kids.values()) walk(k); } else { for(const r of roots) sx.open.add("closed:"+r.key); }
   renderStats();
 });
 
-/* ---------- themes: one CSS file each ---------- */
+/* ===================== themes: one CSS file each ===================== */
 const th = { list:[], def:"aero", editing:null, cache:{} };
-function cookieTheme(){ const m=document.cookie.match(/(?:^|;\s*)aeroflow_theme=([^;]+)/); return m? decodeURIComponent(m[1]) : ""; }
-function currentTheme(){ const c=cookieTheme(); return th.list.some(t=>t.id===c)? c : th.def; }
+function currentTheme(){ const c=cookie("aeroflow_theme"); return th.list.some(x=>x.id===c)? c : th.def; }
 async function loadThemes(){ try{ const v=await api("/api/themes"); th.list=v.themes; th.def=v.default; }catch(e){} renderThemeMenu(); }
 function useTheme(id){
   document.cookie = `aeroflow_theme=${encodeURIComponent(id)}; path=/; max-age=31536000; SameSite=Lax`;
@@ -876,21 +1115,21 @@ function useTheme(id){
 }
 function renderThemeMenu(){
   const cur=currentTheme();
-  $("thememenu").innerHTML = th.list.map(t=>`<button data-use="${esc(t.id)}" class="${t.id===cur?"cur":""}">${esc(t.name)}${t.builtin?"":` <span class="tag-perso">perso</span>`}</button>`).join("")
-    + `<div class="sep"></div><button data-manage="1">Gérer les thèmes…</button>`;
+  $("thememenu").innerHTML = th.list.map(x=>`<button data-use="${esc(x.id)}" class="${x.id===cur?"cur":""}">${esc(x.name)}${x.builtin?"":` <span class="tag-perso">${t("theme.custom")}</span>`}</button>`).join("")
+    + `<div class="sep"></div><button data-manage="1">${t("theme.manage")}</button>`;
 }
-async function themeCss(id){ if (th.cache[id]!=null) return th.cache[id]; const t=await api(`/api/themes/${encodeURIComponent(id)}`); th.cache[id]=t.css; return t.css; }
+async function themeCss(id){ if (th.cache[id]!=null) return th.cache[id]; const r=await api(`/api/themes/${encodeURIComponent(id)}`); th.cache[id]=r.css; return r.css; }
 function renderThemeList(){
   const cur=currentTheme();
-  $("tm-list").innerHTML = th.list.map(t=>`<div class="titem"><b>${esc(t.name)}</b><span class="hint">${t.builtin?"intégré":"perso"} · ${fmtSize(t.size)}${t.id===cur?" · utilisé":""}</span>
-    <button class="btn small" data-tuse="${esc(t.id)}">Utiliser</button>
-    <button class="btn ghost small" data-tdup="${esc(t.id)}">Dupliquer</button>
-    <button class="btn ghost small" data-tdl="${esc(t.id)}">Télécharger</button>
-    ${t.builtin? "" : `<button class="btn ghost small" data-tedit="${esc(t.id)}">Modifier</button><button class="btn danger small" data-tdel="${esc(t.id)}">Supprimer</button>`}</div>`).join("")
-    + `<div><button class="btn good small" data-tnew="1">+ Nouveau thème</button></div>`;
-  $("tm-from").innerHTML = `<option value="">Partir de…</option><option value="__vars">Variables seules (minimal)</option>` + th.list.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
+  $("tm-list").innerHTML = th.list.map(x=>`<div class="titem"><b>${esc(x.name)}</b><span class="hint">${t(x.builtin?"theme.builtin":"theme.custom")} · ${fmtSize(x.size)}${x.id===cur?" · "+t("theme.used"):""}</span>
+    <button class="btn small" data-tuse="${esc(x.id)}">${t("theme.use")}</button>
+    <button class="btn ghost small" data-tdup="${esc(x.id)}">${t("theme.dup")}</button>
+    <button class="btn ghost small" data-tdl="${esc(x.id)}">${t("theme.dl")}</button>
+    ${x.builtin? "" : `<button class="btn ghost small" data-tedit="${esc(x.id)}">${t("theme.edit")}</button><button class="btn danger small" data-tdel="${esc(x.id)}">${t("theme.del")}</button>`}</div>`).join("")
+    + `<div><button class="btn good small" data-tnew="1">${t("theme.new")}</button></div>`;
+  $("tm-from").innerHTML = `<option value="">${t("theme.from")}</option><option value="__vars">${t("theme.vars")}</option>` + th.list.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
 }
-const VARS_TEMPLATE = `/* Mon thème : redéfinissez les variables du style de base. */
+const VARS_TEMPLATE = `/* My theme: redefine the variables of the base style. */
 :root {
   --bg: #101418;
   --bg-image: none;
@@ -912,18 +1151,16 @@ const VARS_TEMPLATE = `/* Mon thème : redéfinissez les variables du style de b
   --pie-track: #222c37;
 }
 `;
-function openEditor(id, name, css){
-  th.editing=id; $("tm-editor").hidden=false; $("tm-name").value=name; $("tm-css").value=css; $("tm-from").value=""; preview();
-  $("tm-css").focus();
-}
+function openEditor(id, name, css){ th.editing=id; $("tm-editor").hidden=false; $("tm-name").value=name; $("tm-css").value=css; $("tm-from").value=""; preview(); $("tm-css").focus(); }
 function preview(){
-  let st=$("theme-preview");
-  if (!$("tm-live").checked || $("tm-editor").hidden){ if(st) st.remove(); $("theme-css").disabled=false; return; }
-  if (!st){ st=document.createElement("style"); st.id="theme-preview"; document.head.appendChild(st); }
-  st.textContent=$("tm-css").value; $("theme-css").disabled=true;
+  let stEl=$("theme-preview");
+  if (!$("tm-live").checked || $("tm-editor").hidden){ if(stEl) stEl.remove(); $("theme-css").disabled=false; return; }
+  if (!stEl){ stEl=document.createElement("style"); stEl.id="theme-preview"; document.head.appendChild(stEl); }
+  stEl.textContent=$("tm-css").value; $("theme-css").disabled=true;
 }
 function closeEditor(){ th.editing=null; $("tm-editor").hidden=true; preview(); }
 $("themebtn").addEventListener("click",(ev)=>{ ev.stopPropagation(); $("thememenu").hidden=!$("thememenu").hidden; });
+$("langbtn").addEventListener("click",()=>setLang(LANG==="fr"?"en":"fr"));
 document.addEventListener("click",(ev)=>{ if(!ev.target.closest("#theme-slot")) $("thememenu").hidden=true; });
 $("thememenu").addEventListener("click",(ev)=>{
   const u=ev.target.closest("[data-use]"), m=ev.target.closest("[data-manage]");
@@ -935,23 +1172,23 @@ $("tm-list").addEventListener("click",async(ev)=>{
   const b=ev.target.closest("button"); if(!b) return; const d=b.dataset;
   try{
     if(d.tuse){ closeEditor(); useTheme(d.tuse); renderThemeList(); }
-    if(d.tnew){ openEditor(null, "Mon thème", VARS_TEMPLATE); }
-    if(d.tdup){ const t=th.list.find(x=>x.id===d.tdup); openEditor(null, `${t.name} (copie)`, await themeCss(d.tdup)); }
-    if(d.tedit){ const t=th.list.find(x=>x.id===d.tedit); delete th.cache[d.tedit]; openEditor(d.tedit, t.name, await themeCss(d.tedit)); }
-    if(d.tdl){ const t=th.list.find(x=>x.id===d.tdl), css=await themeCss(d.tdl);
-      const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([css],{type:"text/css"})); a.download=`aeroflow-${t.id}.css`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
-    if(d.tdel){ const t=th.list.find(x=>x.id===d.tdel); if(!confirm(`Supprimer le thème « ${t.name} » ?`)) return;
+    if(d.tnew){ openEditor(null, t("theme.mine"), VARS_TEMPLATE); }
+    if(d.tdup){ const x=th.list.find(y=>y.id===d.tdup); openEditor(null, t("theme.copy", x.name), await themeCss(d.tdup)); }
+    if(d.tedit){ const x=th.list.find(y=>y.id===d.tedit); delete th.cache[d.tedit]; openEditor(d.tedit, x.name, await themeCss(d.tedit)); }
+    if(d.tdl){ const x=th.list.find(y=>y.id===d.tdl), css=await themeCss(d.tdl);
+      const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([css],{type:"text/css"})); a.download=`aeroflow-${x.id}.css`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
+    if(d.tdel){ const x=th.list.find(y=>y.id===d.tdel); if(!confirm(t("theme.confirm_del", x.name))) return;
       const r=await api(`/api/themes/${encodeURIComponent(d.tdel)}`,{method:"DELETE"}); toast(r.message); delete th.cache[d.tdel];
       if(currentTheme()===d.tdel) useTheme(th.def); await loadThemes(); renderThemeList(); }
   }catch(e){ toast(e.message) }
 });
 $("tm-from").addEventListener("change",async()=>{ const v=$("tm-from").value; if(!v) return;
-  if ($("tm-css").value.trim() && !confirm("Remplacer le CSS en cours d'édition ?")){ $("tm-from").value=""; return; }
+  if ($("tm-css").value.trim() && !confirm(t("theme.confirm_replace"))){ $("tm-from").value=""; return; }
   try{ $("tm-css").value = v==="__vars"? VARS_TEMPLATE : await themeCss(v); preview(); }catch(e){ toast(e.message) } });
 $("tm-file").addEventListener("change",async()=>{ const f=$("tm-file").files[0]; if(!f) return;
-  $("tm-css").value=await f.text(); if(!$("tm-name").value.trim() || $("tm-name").value==="Mon thème") $("tm-name").value=f.name.replace(/\.css$/i,""); preview(); $("tm-file").value=""; });
+  $("tm-css").value=await f.text(); if(!$("tm-name").value.trim() || $("tm-name").value===t("theme.mine")) $("tm-name").value=f.name.replace(/\.css$/i,""); preview(); $("tm-file").value=""; });
 let pvT; $("tm-css").addEventListener("input",()=>{ clearTimeout(pvT); pvT=setTimeout(preview,250); });
-$("tm-css").addEventListener("keydown",(ev)=>{ if(ev.key==="Tab"){ ev.preventDefault(); const t=ev.target, s=t.selectionStart; t.setRangeText("  ", s, t.selectionEnd, "end"); } });
+$("tm-css").addEventListener("keydown",(ev)=>{ if(ev.key==="Tab"){ ev.preventDefault(); const el=ev.target, s=el.selectionStart; el.setRangeText("  ", s, el.selectionEnd, "end"); } });
 $("tm-live").addEventListener("change",preview);
 $("tm-reset").addEventListener("click",closeEditor);
 $("tm-save").addEventListener("click",async()=>{
@@ -959,13 +1196,15 @@ $("tm-save").addEventListener("click",async()=>{
   try{
     let id=th.editing;
     if (id){ const r=await api(`/api/themes/${encodeURIComponent(id)}`,{method:"PUT",body}); toast(r.message); }
-    else { const r=await api("/api/themes",{method:"POST",body}); id=r.id; toast(`Thème « ${r.name} » créé`); }
+    else { const r=await api("/api/themes",{method:"POST",body}); id=r.id; toast(t("theme.created", r.name)); }
     delete th.cache[id]; closeEditor(); await loadThemes(); useTheme(id); renderThemeList();
   }catch(e){ toast(e.message) }
 });
-document.addEventListener("keydown",(ev)=>{ if(ev.key==="Escape" && !$("thememgr").hidden){ closeEditor(); $("thememgr").hidden=true; } });
+document.addEventListener("keydown",(ev)=>{ if(ev.key!=="Escape") return;
+  if(!$("logmodal").hidden){ $("logmodal").hidden=true; clearTimeout(lg.timer); }
+  else if(!$("thememgr").hidden){ closeEditor(); $("thememgr").hidden=true; } });
 
-renderQ(); pollInfo(); pollLib(); pollJobs(); showView(); loadThemes();
+applyI18n(); renderQ(); renderHw(); updateSel(); pollInfo(); pollLib(); pollJobs(); showView(); loadThemes();
 </script>
 </body>
 </html>

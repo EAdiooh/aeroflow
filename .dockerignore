@@ -5,3 +5,5 @@ docker-compose*.yml
 aeroflow
 .env
 config/
+unraid/
+.github/

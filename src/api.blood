@@ -20,12 +20,12 @@ fn add_library(st: std.sync.Shared<std.sync.Mutex<State>>, body: NewLibrary) -> 
     let root = std.sync.Shared.with_mutex(st, { s => s.browse_root.clone() })
     let path = clean_path(body.path)
     if !is_within(path, root) {
-        return (400, ack(false, "Le dossier doit être dans $root", 0))
+        return (400, ack(false, "@err.outside_root|$root", 0))
     }
     let is_dir = try { std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))?.kind is .Dir } catch {
         std.sys.IoError { .. } => false,
     }
-    if !is_dir { return (400, ack(false, "Dossier introuvable dans le conteneur : $path", 0)) }
+    if !is_dir { return (400, ack(false, "@err.no_dir|$path", 0)) }
     let typed = body.name.trim()
     let name = if typed != "" { typed } else {
         let leaf = path.rfind("/") ?? 0
@@ -36,14 +36,14 @@ fn add_library(st: std.sync.Shared<std.sync.Mutex<State>>, body: NewLibrary) -> 
     std.sync.Shared.with_mutex(st, { mut s =>
         let clash = s.libraries.find({ l => is_within(path, l.path) || is_within(l.path, path) })
         if clash is .Some(l) {
-            return (409, ack(false, "Ce dossier chevauche la bibliothèque « ${l.name} » (${l.path})", 0))
+            return (409, ack(false, "@err.overlap|${l.name}|${l.path}", 0))
         }
         let id = s.next_lib_id
         s.next_lib_id = id + 1
         s.libraries.push(Library { id, name: name.clone(), path: path.clone(), kind: kind.clone(), enabled: true })
         s.libs_dirty = true
         request_scan(mut s, path)
-        (201, ack(true, "Bibliothèque « $name » ajoutée, analyse lancée", id))
+        (201, ack(true, "@ack.lib_added|$name", id))
     })
 }
 
@@ -90,10 +90,10 @@ fn theme_infos(themes: Vec<Theme>) -> Vec<ThemeInfo> {
 /// Checks a custom theme before saving it.
 fn theme_problem(input: ThemeInput) -> str {
     let name = input.name.trim()
-    if name == "" { return "Donnez un nom au thème" }
-    if name.len() > 60 { return "Nom trop long (60 caractères au plus)" }
-    if input.css.trim() == "" { return "Le CSS est vide" }
-    if input.css.len() > 512 * 1024 { return "CSS trop gros (512 Ko au plus)" }
+    if name == "" { return "@err.theme_name" }
+    if name.len() > 60 { return "@err.theme_long" }
+    if input.css.trim() == "" { return "@err.css_empty" }
+    if input.css.len() > 512 * 1024 { return "@err.css_big" }
     ""
 }
 
@@ -131,6 +131,7 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
         b.add(.Delete, "/api/libraries/{id}", 15)?
         b.add(.Post, "/api/browse", 16)?
         b.add(.Get, "/api/stats", 17)?
+        b.add(.Get, "/api/jobs/{id}/log", 23)?
     }
 
     fn handle(mut req: http.Request) -> http.Response {
@@ -149,7 +150,7 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
             18 => {
                 let id = req.param(0) ?? ""
                 let th = std.sync.Shared.with_mutex(st, { s => s.themes.find({ t => t.id == id }) })
-                if th is .Some(t) { http.Response.json(200, t) } else { http.Response.json(404, ack(false, "Thème introuvable", 0)) }
+                if th is .Some(t) { http.Response.json(200, t) } else { http.Response.json(404, ack(false, "@err.theme_404", 0)) }
             }
             19 => {
                 let body = try { req.json<ThemeInput>()? } catch { http.Answered { answer } => return answer }
@@ -177,11 +178,11 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
                     let th = s.themes.find({ t => t.id == id })
                     if th is .Some(t) {
                         if t.builtin {
-                            (403u16, "Les thèmes intégrés ne se modifient pas : dupliquez-le pour créer le vôtre")
+                            (403u16, "@err.theme_builtin")
                         } else if deleting {
                             s.themes.retain({ x => x.id != id })
                             s.themes_dirty = true
-                            (200u16, "Thème « ${t.name} » supprimé")
+                            (200u16, "@ack.theme_deleted|${t.name}")
                         } else {
                             for x in mut s.themes {
                                 if x.id == id {
@@ -190,17 +191,17 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
                                 }
                             }
                             s.themes_dirty = true
-                            (200u16, "Thème « ${body.name.trim()} » enregistré")
+                            (200u16, "@ack.theme_saved|${body.name.trim()}")
                         }
                     } else {
-                        (404u16, "Thème introuvable")
+                        (404u16, "@err.theme_404")
                     }
                 })
                 http.Response.json(status, ack(status == 200, msg, 0))
             }
             1 => {
                 let v = std.sync.Shared.with_mutex(st, { s => InfoView {
-                    version: "0.2.0",
+                    version: "0.3.0",
                     browse_root: s.browse_root.clone(),
                     ffmpeg_version: s.ffmpeg_version.clone(),
                     encoders_ready: s.encoders_ready,
@@ -233,12 +234,12 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
                 let (status, a): (u16, Ack) = std.sync.Shared.with_mutex(st, { mut s =>
                     if scope == "" {
                         request_scan(mut s, "")
-                        (202u16, ack(true, "Analyse de toutes les bibliothèques lancée", 0))
+                        (202u16, ack(true, "@ack.scan_all", 0))
                     } else if s.libraries.find({ l => l.enabled && is_within(scope, l.path) }) is .Some(l) {
                         request_scan(mut s, scope)
-                        (202, ack(true, "Analyse de ${scope} lancée (bibliothèque « ${l.name} »)", l.id))
+                        (202, ack(true, "@ack.scan_dir|${scope}|${l.name}", l.id))
                     } else {
-                        (400, ack(false, "Ce dossier n'est dans aucune bibliothèque active", 0))
+                        (400, ack(false, "@err.not_in_lib", 0))
                     }
                 })
                 http.Response.json(status, a)
@@ -251,16 +252,20 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
             5 => {
                 let body = try { req.json<NewJobs>()? } catch { http.Answered { answer } => return answer }
                 if !(body.codec == "hevc" || body.codec == "av1" || body.codec == "av2") {
-                    return http.Response.json(400, ack(false, "Codec inconnu : ${body.codec}", 0))
+                    return http.Response.json(400, ack(false, "@err.codec|${body.codec}", 0))
                 }
                 let q = std.num.clamp(body.quality, 1, 63)
-                let added = std.sync.Shared.with_mutex(st, { mut s =>
+                let (added, light, dv) = std.sync.Shared.with_mutex(st, { mut s =>
                     let count: u64 = 0
+                    let light: u64 = 0
+                    let dv: u64 = 0
                     for p in body.paths {
                         let busy = s.jobs.find({ j => j.path == p && (j.status == "queued" || j.status == "running") })
                         if busy.is_some() { continue }
                         let v = s.videos.find({ v => v.path == p })
                         let .Some(video) = v else { continue }
+                        if body.skip_light && is_light(video) { light = light + 1; continue }
+                        if !body.allow_dv && video.hdr == "dv" { dv = dv + 1; continue }
                         let id = s.next_id
                         s.next_id = id + 1
                         s.jobs.push(Job {
@@ -268,19 +273,19 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
                             codec: body.codec.clone(), encoder: body.encoder.clone(),
                             quality: q, preset: body.preset.clone(), replace: body.replace,
                             status: "queued", progress: 0.0, speed: "", in_size: video.size,
-                            out_size: 0, duration_s: video.duration_s, message: "En attente",
-                            output: "", elapsed_s: 0, finished_at: 0, src_codec: video.codec.clone(), cancel: false,
+                            out_size: 0, duration_s: video.duration_s, message: "@job.queued",
+                            output: "", elapsed_s: 0, finished_at: 0, hwdec: body.hwdec, src_codec: video.codec.clone(), cancel: false,
                         })
                         count = count + 1
                     }
                     s.jobs_dirty = true
-                    count
+                    (count, light, dv)
                 })
                 let encoders = std.sync.Shared.with_mutex(st, { s => s.encoders.clone() })
-                let where = if choose(encoders, body.codec, body.encoder) is .Some(e) {
-                    if e.kind == "cpu" { " : encodage sur le processeur (${e.label})" } else { " : encodage sur le GPU (${e.label})" }
-                } else { " : aucun encodeur disponible pour ce codec" }
-                http.Response.json(201, ack(true, "$added fichier(s) ajouté(s) à la file$where", added))
+                let (kind, enc_name) = if choose(encoders, body.codec, body.encoder) is .Some(e) {
+                    (if e.kind == "cpu" { "cpu" } else { "gpu" }, e.name.clone())
+                } else { ("none", "") }
+                http.Response.json(201, ack(true, "@ack.jobs_added|$added|$kind|$enc_name|$light|$dv", added))
             }
             6 | 7 => {
                 let id = std.num.parse_u64(req.param(0) ?? "") ?? 0
@@ -295,31 +300,34 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
                                     j.status = "queued"
                                     j.progress = 0.0
                                     j.cancel = false
-                                    j.message = "En attente"
+                                    j.message = "@job.queued"
                                 }
                             } else if j.status == "queued" {
                                 j.status = "cancelled"
-                                j.message = "Annulé"
+                                j.message = "@job.cancelled"
                             } else if j.status == "running" {
                                 j.cancel = true
-                                j.message = "Annulation…"
+                                j.message = "@job.cancelling"
                             }
                         }
                     }
                     s.jobs_dirty = true
                     found
                 })
-                if hit { http.Response.json(200, ack(true, "ok", 1)) }
-                else { http.Response.json(404, ack(false, "Tâche introuvable", 0)) }
+                if hit { http.Response.json(200, ack(true, "@ack.ok", 1)) }
+                else { http.Response.json(404, ack(false, "@err.job_404", 0)) }
             }
             8 => {
-                let removed = std.sync.Shared.with_mutex(st, { mut s =>
+                let (removed, gone_ids, data_dir) = std.sync.Shared.with_mutex(st, { mut s =>
                     let before = s.jobs.len()
+                    let gone = Vec.new<u64>()
+                    for j in s.jobs { if !(j.status == "queued" || j.status == "running") { gone.push(j.id) } }
                     s.jobs.retain({ j => j.status == "queued" || j.status == "running" })
                     s.jobs_dirty = true
-                    before - s.jobs.len()
+                    (before - s.jobs.len(), gone, s.data_dir.clone())
                 })
-                http.Response.json(200, ack(true, "$removed tâche(s) retirée(s)", removed))
+                for id in gone_ids { let _ = try std.sys.Fs.remove(log_path(data_dir, id)) }
+                http.Response.json(200, ack(true, "@ack.cleared|$removed", removed))
             }
             9 => http.Response.text(200, "ok\n"),
             12 => {
@@ -350,8 +358,8 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
                     if rescan { request_scan(mut s, "") }
                     found
                 })
-                if hit { http.Response.json(200, ack(true, "Bibliothèque mise à jour", id)) }
-                else { http.Response.json(404, ack(false, "Bibliothèque introuvable", 0)) }
+                if hit { http.Response.json(200, ack(true, "@ack.lib_updated", id)) }
+                else { http.Response.json(404, ack(false, "@err.lib_404", 0)) }
             }
             15 => {
                 let id = std.num.parse_u64(req.param(0) ?? "") ?? 0
@@ -366,8 +374,17 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
                     }
                     gone
                 })
-                if removed > 0 { http.Response.json(200, ack(true, "Bibliothèque retirée (aucun fichier supprimé)", id)) }
-                else { http.Response.json(404, ack(false, "Bibliothèque introuvable", 0)) }
+                if removed > 0 { http.Response.json(200, ack(true, "@ack.lib_removed", id)) }
+                else { http.Response.json(404, ack(false, "@err.lib_404", 0)) }
+            }
+            23 => {
+                let id = std.num.parse_u64(req.param(0) ?? "") ?? 0
+                let data_dir = std.sync.Shared.with_mutex(st, { s => s.data_dir.clone() })
+                let text = try { std.sys.Fs.read_text(log_path(data_dir, id))? } catch {
+                    std.sys.IoError { .. } => "",
+                    std.Malformed { .. } => "",
+                }
+                with_type(200, text, "text/plain; charset=utf-8").with_header("Cache-Control", "no-store")
             }
             17 => {
                 let v = std.sync.Shared.with_mutex(st, { s =>
