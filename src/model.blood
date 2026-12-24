@@ -127,6 +127,9 @@ pub struct State {
     jobs_dirty: bool,
     videos_dirty: bool,
     libs_dirty: bool,
+    /// Bumped whenever the video list or the libraries change, so the page
+    /// only downloads the full list when it is new.
+    lib_rev: u64,
     themes_dirty: bool,
     /// Built-in themes first, then the custom ones.
     themes: Vec<Theme>,
@@ -161,7 +164,17 @@ pub struct State {
 // ---------- JSON payloads ----------
 
 @derive(std.Json)
+pub struct LibraryStatus {
+    rev: u64,
+    scanning: bool,
+    scan_done: u64,
+    scan_total: u64,
+    scan_message: str,
+}
+
+@derive(std.Json)
 pub struct LibraryView {
+    rev: u64,
     libraries: Vec<Library>,
     scanning: bool,
     scan_done: u64,

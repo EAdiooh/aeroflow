@@ -205,6 +205,7 @@ pub fn scanner(move st: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.
             let found = fresh.len()
             s.videos = fresh.clone()
             s.videos_dirty = true
+            s.lib_rev = s.lib_rev + 1
             s.scanning = false
             s.scan_done = total
             s.scan_message = if s.libraries.is_empty() { "@scan.no_lib" }

@@ -629,6 +629,7 @@ pub fn run_job(st: std.sync.Shared<std.sync.Mutex<State>>, job: Job)
             }
         }
         s.videos_dirty = true
+        s.lib_rev = s.lib_rev + 1
     })
 }
 

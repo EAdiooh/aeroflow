@@ -18,21 +18,23 @@
 }
 
 /* ---------- sky, hills, sun, bubbles ---------- */
-body{
-  background:
-    radial-gradient(1200px 500px at 15% -10%, rgba(255,255,255,.9), transparent 60%),
-    radial-gradient(900px 400px at 95% 5%, rgba(255,255,255,.55), transparent 60%),
-    linear-gradient(180deg,#bfeaff 0%,#7fd0f5 38%,#2fa7e0 62%,#46b9e6 70%,#b7f07a 71%,#5cc23a 84%,#2f8f2a 100%);
-  background-attachment:fixed;
-}
+/* The sky lives on the fixed .decor layer: a fixed background on <body>
+   makes the browser repaint the whole page while scrolling. */
+body{background:#7fd0f5}
 body::before{content:""; position:fixed; inset:auto -10% -18% -10%; height:48vh; z-index:0; pointer-events:none;
   background:radial-gradient(60% 70% at 25% 100%,#8fe060 0 60%,transparent 61%),radial-gradient(70% 80% at 80% 105%,#6fd046 0 60%,transparent 61%),radial-gradient(90% 60% at 50% 120%,#4fb236 0 70%,transparent 71%)}
 body::after{content:""; position:fixed; z-index:0; width:520px; height:520px; left:-120px; top:-160px; pointer-events:none;
   background:radial-gradient(circle,rgba(255,255,255,.95) 0,rgba(255,255,255,.35) 30%,transparent 65%)}
-.decor{display:block; position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden}
+.decor{display:block; position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; contain:strict;
+  background:
+    radial-gradient(1200px 500px at 15% -10%, rgba(255,255,255,.9), transparent 60%),
+    radial-gradient(900px 400px at 95% 5%, rgba(255,255,255,.55), transparent 60%),
+    linear-gradient(180deg,#bfeaff 0%,#7fd0f5 38%,#2fa7e0 62%,#46b9e6 70%,#b7f07a 71%,#5cc23a 84%,#2f8f2a 100%)}
+body::before,body::after{z-index:0}
 .decor i{position:absolute; bottom:-120px; border-radius:50%; width:40px; height:40px;
   background:radial-gradient(circle at 30% 28%,rgba(255,255,255,.95) 0 8%,rgba(255,255,255,.35) 18%,rgba(160,230,255,.18) 50%,rgba(255,255,255,.45) 72%,rgba(255,255,255,.08) 74%);
-  box-shadow:inset 0 0 12px rgba(255,255,255,.6),0 4px 18px rgba(0,90,140,.12); animation:rise 30s linear infinite}
+  box-shadow:inset 0 0 12px rgba(255,255,255,.6); animation:rise 30s linear infinite; will-change:transform}
+.decor i:nth-child(n+9){display:none}
 .decor i:nth-child(1){left:4%;width:28px;height:28px;animation-duration:24s;animation-delay:-3s}
 .decor i:nth-child(2){left:12%;width:64px;height:64px;animation-duration:38s;animation-delay:-20s}
 .decor i:nth-child(3){left:20%;width:20px;height:20px;animation-duration:21s;animation-delay:-11s}
@@ -52,11 +54,13 @@ body::after{content:""; position:fixed; z-index:0; width:520px; height:520px; le
 
 /* ---------- glass ---------- */
 .top,.card,.kpi,.theme-menu,.modal-box,.toast{
-  background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(255,255,255,.48));
+  background:linear-gradient(180deg,rgba(255,255,255,.84),rgba(255,255,255,.6));
   border:1px solid rgba(255,255,255,.9); border-radius:var(--radius);
   box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -10px 30px rgba(120,200,240,.18);
-  backdrop-filter:blur(14px) saturate(1.3); -webkit-backdrop-filter:blur(14px) saturate(1.3);
 }
+/* Real background blur only on the header: blurring every card while the
+   bubbles move behind it costs a repaint of each card at every frame. */
+.top{backdrop-filter:blur(10px) saturate(1.2); -webkit-backdrop-filter:blur(10px) saturate(1.2)}
 /* glass must not change how things are placed: the theme menu floats over the
    page and the toast stays fixed at the bottom */
 .top,.card,.kpi,.modal-box{position:relative}
@@ -138,7 +142,7 @@ input:focus,select:focus,textarea:focus{border-color:#4cbcf0; box-shadow:inset 0
 .bar{height:14px; background:linear-gradient(180deg,#d9eef8,#fff); border:1px solid #b6dcef; box-shadow:inset 0 2px 3px rgba(0,70,120,.15)}
 .bar > i{position:relative; overflow:hidden; box-shadow:inset 0 1px 0 rgba(255,255,255,.9);
   background:linear-gradient(180deg,#d4f6ff 0%,#6fd6ff 40%,#18a4e6 55%,#0d8fd4 80%,#3cc0f5 100%)}
-.bar > i::after{content:""; position:absolute; inset:0; background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent); transform:translateX(-100%); animation:shine 1.8s infinite}
+.job.s-running .bar > i::after,.scanline .bar > i::after{content:""; position:absolute; inset:0; background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent); transform:translateX(-100%); animation:shine 1.8s infinite}
 .bar.done > i{background:linear-gradient(180deg,#eaffd8 0%,#a4ea74 40%,#55bd2c 55%,#45a822 80%,#7ad84c 100%)}
 @keyframes shine{to{transform:translateX(100%)}}
 .sizebar{background:rgba(0,110,170,.1)} .sizebar > i{background:linear-gradient(90deg,#5fd0ff,#0b8fd6)}

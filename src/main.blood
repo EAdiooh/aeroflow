@@ -60,7 +60,7 @@ pub fn main() -> u8 {
         themes.append_move(move loaded.themes)
 
         let st = std.sync.Shared.new_mutex(State {
-            jobs, next_id, jobs_dirty: false, videos_dirty: false, libs_dirty: seeded, themes_dirty: false, themes, default_theme, next_theme_n, db_error,
+            jobs, next_id, jobs_dirty: false, videos_dirty: false, libs_dirty: seeded, lib_rev: 1, themes_dirty: false, themes, default_theme, next_theme_n, db_error,
             libraries, next_lib_id, videos, scanning: false, scan_requested: true, scan_scope: "",
             scan_done: 0, scan_total: 0, scan_message: "",
             encoders: Vec.new<Encoder>(), encoders_ready: false,

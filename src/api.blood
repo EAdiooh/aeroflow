@@ -42,6 +42,7 @@ fn add_library(st: std.sync.Shared<std.sync.Mutex<State>>, body: NewLibrary) -> 
         s.next_lib_id = id + 1
         s.libraries.push(Library { id, name: name.clone(), path: path.clone(), kind: kind.clone(), enabled: true })
         s.libs_dirty = true
+        s.lib_rev = s.lib_rev + 1
         request_scan(mut s, path)
         (201, ack(true, "@ack.lib_added|$name", id))
     })
@@ -111,6 +112,7 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
         b.add(.Get, "/", 0)?
         b.add(.Get, "/api/info", 1)?
         b.add(.Get, "/api/library", 2)?
+        b.add(.Get, "/api/library/status", 24)?
         b.add(.Post, "/api/scan", 3)?
         b.add(.Get, "/api/jobs", 4)?
         b.add(.Post, "/api/jobs", 5)?
@@ -217,6 +219,7 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
             }
             2 => {
                 let v = std.sync.Shared.with_mutex(st, { s => LibraryView {
+                    rev: s.lib_rev,
                     libraries: s.libraries.clone(),
                     scanning: s.scanning || s.scan_requested,
                     scan_done: s.scan_done,
@@ -354,7 +357,10 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
                             l.enabled = body.enabled
                         }
                     }
-                    if found { s.libs_dirty = true }
+                    if found {
+                        s.libs_dirty = true
+                        s.lib_rev = s.lib_rev + 1
+                    }
                     if rescan { request_scan(mut s, "") }
                     found
                 })
@@ -371,11 +377,22 @@ layer Api(st: std.sync.Shared<std.sync.Mutex<State>>, page: str): http.App needs
                         s.videos.retain({ v => v.library != id })
                         s.libs_dirty = true
                         s.videos_dirty = true
+                        s.lib_rev = s.lib_rev + 1
                     }
                     gone
                 })
                 if removed > 0 { http.Response.json(200, ack(true, "@ack.lib_removed", id)) }
                 else { http.Response.json(404, ack(false, "@err.lib_404", 0)) }
+            }
+            24 => {
+                let v = std.sync.Shared.with_mutex(st, { s => LibraryStatus {
+                    rev: s.lib_rev,
+                    scanning: s.scanning || s.scan_requested,
+                    scan_done: s.scan_done,
+                    scan_total: s.scan_total,
+                    scan_message: s.scan_message.clone(),
+                } })
+                http.Response.json(200, v)
             }
             23 => {
                 let id = std.num.parse_u64(req.param(0) ?? "") ?? 0
