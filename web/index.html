@@ -103,7 +103,7 @@ input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px; cursor
 .check{display:flex; gap:8px; align-items:flex-start; cursor:pointer}
 /* bars */
 .bar{height:10px; border-radius:999px; background:var(--rule); overflow:hidden}
-.bar > i{display:block; height:100%; background:var(--accent); border-radius:inherit; transition:width .6s}
+.bar > i{display:block; height:100%; background:var(--accent); border-radius:inherit}
 .bar.done > i{background:var(--ok)}
 .sizebar{height:5px; border-radius:3px; background:var(--rule); overflow:hidden; margin-top:4px; min-width:70px}
 .sizebar > i{display:block; height:100%; background:var(--accent)}
@@ -249,7 +249,8 @@ footer{margin-top:18px; text-align:center; font-size:12px; color:var(--faint)}
 .activity .act-bar i{display:block; height:100%; background:var(--accent)}
 .activity .act-pct{font-weight:600; font-variant-numeric:tabular-nums}
 .activity .act-x{color:var(--muted); white-space:nowrap}
-.act-dot{width:8px; height:8px; border-radius:50%; background:var(--ok); flex:none; animation:actpulse 1.4s ease-in-out infinite}
+.act-dot{width:8px; height:8px; border-radius:50%; background:var(--ok); flex:none}
+html.motion .act-dot{animation:actpulse 1.4s ease-in-out infinite}
 .act-dot.wait{background:var(--warn); animation:none}
 @keyframes actpulse{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){ .act-dot{animation:none} }
@@ -564,6 +565,7 @@ body.drawer-open{overflow:hidden}
           <p><button class="btn ghost small" id="set-themes" data-i18n="theme.manage"></button></p></div>
         <div class="field"><div class="k"><label for="set-lang" data-i18n="set.lang"></label></div><select id="set-lang"><option value="fr">Français</option><option value="en">English</option></select></div>
         <div class="field"><div class="k" data-i18n="set.notify"></div><label class="check"><input type="checkbox" id="set-notify"><span data-i18n="set.notify_hint"></span></label></div>
+        <div class="field"><div class="k" data-i18n="set.motion"></div><label class="check"><input type="checkbox" id="set-motion"><span data-i18n="set.motion_hint"></span></label></div>
       </div>
     </section>
 
@@ -907,6 +909,7 @@ Object.assign(I18N.fr, {
   "copies.open":"afficher","copies.banner":"{0} copie(s) à valider · {1} en attente",
   "set.look":"Apparence","set.look_desc":"Thème et langue de ce navigateur.","set.theme":"Thème","set.lang":"Langue",
   "set.notify":"Notifications","set.notify_hint":"Prévenir quand une conversion se termine (si l'onglet est en arrière-plan)",
+  "set.motion":"Animations","set.motion_hint":"Animer le décor (bulles, reflets, points qui clignotent). Désactivé, l'interface sollicite beaucoup moins la carte graphique.",
   "set.about":"À propos","ab.version":"Version","ab.ffmpeg":"ffmpeg","ab.gpu":"GPU","ab.db":"Base","ab.root":"Dossiers sous","ab.none":"aucun",
   "notif.done":"Conversion terminée : {0} (−{1} %)","notif.failed":"Échec de la conversion : {0}",
   "wiz.title":"Bienvenue dans AeroFlow","wiz.desc":"Trois étapes pour commencer.",
@@ -941,6 +944,7 @@ Object.assign(I18N.en, {
   "copies.open":"show","copies.banner":"{0} copy(ies) to review · {1} pending",
   "set.look":"Appearance","set.look_desc":"Theme and language of this browser.","set.theme":"Theme","set.lang":"Language",
   "set.notify":"Notifications","set.notify_hint":"Notify when a conversion finishes (when the tab is in the background)",
+  "set.motion":"Animations","set.motion_hint":"Animate the decoration (bubbles, shines, blinking dots). Off, the page uses far less of the graphics card.",
   "set.about":"About","ab.version":"Version","ab.ffmpeg":"ffmpeg","ab.gpu":"GPU","ab.db":"Database","ab.root":"Folders under","ab.none":"none",
   "notif.done":"Conversion done: {0} (−{1}%)","notif.failed":"Conversion failed: {0}",
   "wiz.title":"Welcome to AeroFlow","wiz.desc":"Three steps to get started.",
@@ -1453,7 +1457,7 @@ async function pollJobs(){
   try{ renderJobs(await api("/api/jobs")); }catch(e){}
   const s=state.lastJobs? state.lastJobs.stats : null;
   // keep polling in the background while something runs (notifications)
-  later("jobs", pollJobs, s && s.running? (document.hidden? 5000 : 1500) : s && s.queued? 4000 : document.hidden? 30000 : 10000);
+  later("jobs", pollJobs, s && s.running? (document.hidden? 5000 : 2500) : s && s.queued? 4000 : document.hidden? 30000 : 10000);
 }
 function pollJobsNow(){ pollJobs(); }
 
@@ -1520,8 +1524,13 @@ function renderLook(){
   $("set-lang").value=LANG;
   const can="Notification" in window; $("set-notify").disabled=!can;
   $("set-notify").checked = can && Notification.permission==="granted" && localStorage.getItem("aeroflow_notify")!=="0";
+  $("set-motion").checked = document.documentElement.classList.contains("motion");
 }
+/* Decorative motion is off by default: still pages keep the GPU idle. */
+function setMotion(on){ document.documentElement.classList.toggle("motion", !!on); try{ localStorage.setItem("aeroflow_motion", on?"1":"0"); }catch(e){} }
+try{ if (localStorage.getItem("aeroflow_motion")==="1" && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("motion"); }catch(e){}
 $("set-theme").addEventListener("change",()=>useTheme($("set-theme").value));
+$("set-motion").addEventListener("change",()=>{ setMotion($("set-motion").checked); });
 $("set-lang").addEventListener("change",()=>setLang($("set-lang").value));
 $("set-themes").addEventListener("click",()=>{ renderThemeList(); closeEditor(); $("thememgr").hidden=false; });
 $("set-notify").addEventListener("change",async()=>{
