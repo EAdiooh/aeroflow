@@ -32,6 +32,6 @@ Intel / AMD: install the "Intel-GPU-TOP" or "Radeon-TOP" plugin, then "Add anoth
   <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User the process runs as. Unraid: 99 (nobody), like your other containers." Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
   <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group the process runs as. Unraid: 100 (users)." Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
   <Config Name="UMASK" Target="UMASK" Default="002" Mode="" Description="Permissions of created files (002 = group writable, as in the TRaSH guides)." Type="Variable" Display="advanced" Required="false" Mask="false">002</Config>
-  <Config Name="Default theme" Target="AEROFLOW_THEME" Default="aero" Mode="" Description="Theme for browsers that have not picked one: aero or blood (each browser can switch)." Type="Variable" Display="advanced" Required="false" Mask="false">aero</Config>
+  <Config Name="Default theme" Target="AEROFLOW_THEME" Default="aero" Mode="" Description="Theme for browsers that have not picked one: aero, metro, vectorgarden, orb or blood (each browser can switch)." Type="Variable" Display="advanced" Required="false" Mask="false">aero</Config>
   <Config Name="Disable GPU" Target="AEROFLOW_DISABLE_GPU" Default="0" Mode="" Description="1 = software encoders only, even with a GPU passed in." Type="Variable" Display="advanced" Required="false" Mask="false">0</Config>
 </Container>

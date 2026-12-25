@@ -24,7 +24,7 @@ fn read_page(web: str, file: str) -> str needs { std.sys.Fs } {
 ///   AEROFLOW_DATA_DIR    SQLite database aeroflow.db (default /config)
 ///   AEROFLOW_WEB_DIR     folder holding index.html (default /app/web)
 ///   AEROFLOW_DISABLE_GPU 1 = software encoders only
-///   AEROFLOW_THEME       default theme for browsers that have not chosen one (aero, blood or perso-N)
+///   AEROFLOW_THEME       default theme for browsers that have not chosen one (aero, metro, vectorgarden, orb, blood or perso-N)
 pub fn main() -> u8 {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let port = std.num.parse_u64(env_or("AEROFLOW_PORT", "8080")) ?? 8080
@@ -66,6 +66,9 @@ pub fn main() -> u8 {
         let themes: Vec<Theme> = [
             Theme { id: "aero", name: "Frutiger Aero", builtin: true, css: read_page(web, "themes/aero.css") },
             Theme { id: "blood", name: "Blood", builtin: true, css: read_page(web, "themes/blood.css") },
+            Theme { id: "metro", name: "Frutiger Metro", builtin: true, css: read_page(web, "themes/metro.css") },
+            Theme { id: "vectorgarden", name: "Vector Garden", builtin: true, css: read_page(web, "themes/vectorgarden.css") },
+            Theme { id: "orb", name: "Orbe 2001", builtin: true, css: read_page(web, "themes/orb.css") },
         ]
         let next_theme_n = loaded.themes.fold(1u64, { (acc: u64, t: Theme) -> u64 =>
             std.num.max(acc, (std.num.parse_u64(t.id.replace("perso-", "")) ?? 0) + 1)

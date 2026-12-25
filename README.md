@@ -118,13 +118,18 @@ A theme is **one CSS file** loaded after the page's base style. The **🎨 Thèm
 
 Built-in themes (`web/themes/`):
 - **Frutiger Aero** (`aero.css`): sky, grass, bubbles, frosted glass, glossy "aqua" buttons.
+- **Frutiger Metro** (`metro.css`): the vector look of 2004-2013. A lime poster with sun rays, rainbow curls, target circles, shooting stars and black ornaments; the glossy teal banner with thin white type; saturated glossy tiles and a rainbow edge on the cards.
+- **Vector Garden** (`vectorgarden.css`): the floral branch of Frutiger Metro. A white ground, lime grass, a pink tulip, line-art dandelions, thin rings and pastel butterflies (they flutter when *Animations* is on).
+- **Orbe 2001** (`orb.css`): inspired by early-2000s console dashboards. Near-black green fog, glowing translucent tubes, a lit orb with rings, acid-green jelly capsules. With *Animations* on, the orb turns and pulses, the fog drifts and the active tab breathes.
 - **Blood** (`blood.css`): the art direction of [blood-lang.org](https://blood-lang.org). Black ground, red ink `#dc1f3a`, Anton wordmark, monospace text, stamped markers, hatched bars, section titles in a left column.
 
 **Making your own theme**: *🎨 Thème ▸ Gérer les thèmes…*
 - **+ Nouveau thème** starts from a template that only redefines the base style's variables (`--bg`, `--fg`, `--accent`, `--card-bg`, `--radius`, `--font`, chart colours `--pie-*`…). About fifteen lines make a complete theme.
-- **Dupliquer** (duplicate) Aero or Blood to restyle everything: layout, decoration, fonts.
+- **Dupliquer** (duplicate) a built-in theme to restyle everything: layout, decoration, fonts.
 - **Import a .css** file, or **download** a theme to share it.
 - **Live preview** applies the CSS to the page as you type. Custom themes are stored in the SQLite database. Built-in themes cannot be edited: duplicate them instead.
+
+The decoration of every built-in theme is still unless *Réglages ▸ Apparence ▸ Animations* is on: the page then leaves the graphics card idle.
 
 The page provides SVG resources themes can use: the `#stamp` filter (rough stamped edges), the `#hatch` pattern and the `#aquafill` gradient.
 
@@ -167,7 +172,7 @@ Suggested quality values for a visually identical result: **H.265 ≈ 22-24**, *
 | `AEROFLOW_DATA_DIR` | `/config` | SQLite database `aeroflow.db` (libraries, history, cache, themes) |
 | `AEROFLOW_WEB_DIR` | `/app/web` | folder holding `index.html` and `themes/` |
 | `AEROFLOW_DISABLE_GPU` | `0` | `1` = software encoders only |
-| `AEROFLOW_THEME` | `aero` | default theme for browsers that have not picked one (`aero`, `blood` or `perso-N`) |
+| `AEROFLOW_THEME` | `aero` | default theme for browsers that have not picked one (`aero`, `metro`, `vectorgarden`, `orb`, `blood` or `perso-N`) |
 
 ## Persistence
 
